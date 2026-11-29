@@ -427,6 +427,15 @@ table.xl td.sel{background:#e3f1e6}
 table.xl td.hl{outline:2.5px solid #107c41;outline-offset:-2px;background:#fff}
 @media (max-width:600px){table.xl{font-size:14px}table.xl td{padding:3px 6px;min-width:44px;height:24px}table.xl th{padding:2px 5px;font-size:12px}}
 .xl-swipe{font-size:13px;font-weight:800;color:var(--blue-d);text-align:center;margin-top:4px}
+/* Chinesisch */
+.zh{font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;font-weight:700;letter-spacing:1px}
+.zh-task .q .zh{font-size:1.35em}
+.zh-task .choice,.zh-task .order-pool .choice,.zh-task .order-seq .choice,.zh-task .ml{font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",Nunito,sans-serif;font-size:1.12em}
+.hoer{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 4px}
+.hoer [data-zh]{font-size:22px;padding:16px 28px}
+.hoer-alt{width:100%;text-align:center}
+.hoer-alt .zh{font-size:1.6em;display:block;margin-top:6px}
+.linkbtn{background:none;border:0;color:var(--muted);text-decoration:underline;font:inherit;font-weight:700;cursor:pointer}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#ff6b2c">
@@ -476,7 +485,8 @@ function lev(a, b) {
 /* Ergebnis: 'ok' | 'case' (nur Groß/klein falsch) | 'typo' (fast richtig) | null */
 // Vergleichsform: Groß/klein, Umlaute, Artikel/Präposition, Leerzeichen egal; Punkt/Bindestrich nur zwischen Buchstaben egal
 // (Minus und Kommastellen bei Zahlen bleiben erhalten: „−15“ ≠ „15“, „225“ ≠ „22.5“)
-const sqAns = s => deUml(noArt(normAns(s, true).toLowerCase())).replace(/[−–]/g, '-').replace(/\s+/g, '').replace(/(?<=[a-zß])[.\-](?=[a-zß])|\.(?=$)/g, '');
+// Pinyin-Töne sind beim Tippen egal (nǐ hǎo = ni hao); Umlaute werden vorher zu ae/oe/ue
+const sqAns = s => deUml(noArt(normAns(s, true).toLowerCase())).normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[−–]/g, '-').replace(/\s+/g, '').replace(/(?<=[a-zß])[.\-](?=[a-zß])|\.(?=$)/g, '');
 function matchText(input, answers, { exakt = false, strict = false, avoid = [] } = {}) {
   const raw = normAns(input, true); if (!raw) return null;
   const x = sqAns(raw);
@@ -489,7 +499,7 @@ function matchText(input, answers, { exakt = false, strict = false, avoid = [] }
     const y = sqAns(A);
     if (x === y) { if (exakt && noArt(raw) !== noArt(A)) best = best || { r: 'case', a }; else return { r: 'ok', a }; continue; }
     if (isOther) continue;
-    const tol = strict || /\d|^=/.test(y) ? 0 : y.length >= 9 ? 2 : y.length >= 4 ? 1 : 0, d = lev(x, y);  // Zahlen, Zellbezüge, Formeln: genau
+    const tol = strict || /\d|^=|[\u3400-\u9fff]/.test(y) ? 0 : y.length >= 9 ? 2 : y.length >= 4 ? 1 : 0, d = lev(x, y);  // Zahlen, Zellbezüge, Formeln, chinesische Zeichen: genau
     if (d <= tol && (!best || best.r !== 'case')) best = { r: 'typo', a };
   }
   return best;
@@ -530,6 +540,7 @@ const FAECHER = [
   { id: 'biologie', name: 'Biologie', icon: '🌿', c: '#58cc02', d: '#46a302' },
   { id: 'physik', name: 'Physik', icon: '⚡', c: '#7c4dff', d: '#5b2fd6' },
   { id: 'dgb', name: 'Digitale Grundbildung', icon: '💻', c: '#ff6fae', d: '#e0458b' },
+  { id: 'chinesisch', name: 'Chinesisch', icon: '🐼', c: '#d62828', d: '#a4161a', spell: true, lang: 'zh' },
 ];
 const FACH = Object.fromEntries(FAECHER.map(f => [f.id, f]));
 const THEMEN = [], THEMA = {}, FRAGE = {}, TESTS_C = [];
@@ -1074,6 +1085,197 @@ thema('dgb', {
 });
 </script>
 <script>
+/* ===== Chinesisch für Anfänger (Hochchinesisch/Mandarin, Kurzzeichen) – aufgebaut wie ein Sprachkurs in kleinen Einheiten =====
+   Wörter: W('谢谢', 'xièxie', 'danke|danke schön') → Karte „谢谢 · xièxie“; beim Tippen zählen Zeichen ODER Pinyin, Töne sind egal. */
+const ZH = s => `<span class="zh">${s}</span>`;
+function W(zh, py, de, erk) {
+  const v = py.replace(/[ǖǘǚǜ]/g, 'ü'), alts = [`${zh} · ${py}`, zh, py, py.replace(/'/g, ''), v, v.replace(/ü/g, 'v')];
+  return [[...new Set(alts)].join('|'), de, erk || ''];
+}
+const ZH_KARTEN = list => ({ f: `Was heißt ${ZH('{0}')}?`, r: 'Wie sagt man <b>„{1}“</b> auf Chinesisch?', list });
+const G1 = '🐼 Einheit 1 · Erste Schritte', G2 = '🐼 Einheit 2 · Mein Alltag';
+
+thema('chinesisch', {
+  id: 'zh-toene', title: 'Töne & Schriftzeichen', icon: '🎵', gruppe: G1, desc: 'Wie Chinesisch klingt und geschrieben wird – Pinyin, die 4 Töne, erste Bildzeichen.',
+  lern: [
+    { h: 'Zeichen statt Buchstaben', html: `<p>Chinesisch schreibt man mit <b>Schriftzeichen</b> (汉字 <i>Hànzì</i>). Jedes Zeichen ist <b>eine Silbe</b> und hat eine Bedeutung.</p><p>Damit man weiß, wie ein Zeichen klingt, gibt es <b>Pinyin</b>, die Lautschrift mit unseren Buchstaben:</p><p style="font-size:1.3em">${ZH('你好')} = <b>nǐ hǎo</b> = Hallo</p><div class="merke">Hanzi = die Zeichen · Pinyin = die Aussprache in Buchstaben</div>` },
+    { h: 'Die 4 Töne', html: `<p>In Chinesisch ändert die <b>Tonhöhe</b> die Bedeutung! Der Strich über dem Vokal zeigt den Ton:</p><table class="tbl"><tr><td><b>1. mā</b> ¯</td><td>hoch und gleich</td><td>${ZH('妈')} Mama</td></tr><tr><td><b>2. má</b> ´</td><td>steigt (wie „Hä?“)</td><td>${ZH('麻')} Hanf</td></tr><tr><td><b>3. mǎ</b> ˇ</td><td>fällt, dann steigt</td><td>${ZH('马')} Pferd</td></tr><tr><td><b>4. mà</b> \`</td><td>fällt scharf (wie „Nein!“)</td><td>${ZH('骂')} schimpfen</td></tr></table><p>Zwei 3. Töne hintereinander: der erste wird zum 2. Ton – 你好 spricht man „ní hǎo“.</p><div class="merke">Beim Tippen in Fuxi darfst du die Töne weglassen: <b>ni hao</b> zählt auch.</div>` },
+    { h: 'Ein paar Laute', html: `<p><b>x</b> ≈ „ch“ wie in „ich“ (xièxie = danke)<br><b>zh</b> ≈ „dsch“ (Zhōngguó = China)<br><b>sh</b> ≈ „sch“ (shì = sein)<br><b>c</b> ≈ „ts“ · <b>z</b> ≈ „ds“<br><b>h</b> ≈ „ch“ wie in „Bach“ (hǎo = gut)</p>` },
+    { h: 'Zeichen sind oft Bilder', html: `<p>Viele alte Zeichen sehen aus wie das, was sie meinen:</p><p style="font-size:1.3em">${ZH('人')} Mensch · ${ZH('山')} Berg · ${ZH('木')} Baum · ${ZH('日')} Sonne · ${ZH('口')} Mund · ${ZH('火')} Feuer</p><p>${ZH('木木')} zwei Bäume = ${ZH('林')} Wald 🌳🌳</p>` },
+  ],
+  karten: ZH_KARTEN([
+    W('人', 'rén', 'Mensch|Person'), W('口', 'kǒu', 'Mund'), W('日', 'rì', 'Sonne|Tag'), W('月', 'yuè', 'Mond|Monat'),
+    W('山', 'shān', 'Berg'), W('木', 'mù', 'Baum|Holz'), W('火', 'huǒ', 'Feuer'), W('大', 'dà', 'groß'), W('小', 'xiǎo', 'klein'), W('女', 'nǚ', 'Frau|weiblich'),
+  ]),
+  fragen: [
+    { q: 'Wie heißen die chinesischen Schriftzeichen?', c: ['Hanzi', 'Kanji', 'Pinyin', 'Emojis'], a: 'Hanzi', falsch: { Kanji: 'Kanji heißen die Zeichen in Japan.', Pinyin: 'Pinyin ist die Lautschrift mit unseren Buchstaben.' } },
+    { q: 'Was ist <b>Pinyin</b>?', c: ['die Aussprache in unseren Buchstaben', 'ein chinesisches Fest', 'ein besonders schweres Zeichen', 'eine Stadt in China'], a: 'die Aussprache in unseren Buchstaben' },
+    { q: 'Chinesisch wird mit einem Alphabet aus 26 Buchstaben geschrieben.', tf: false, erk: 'Es gibt tausende Zeichen – jedes ist eine Silbe mit Bedeutung. Pinyin ist nur eine Lernhilfe.' },
+    { q: 'Wie viele Töne hat Hochchinesisch?', c: ['4', '2', '6', '10'], a: '4', erk: 'Vier Töne – dazu kommt ein ganz leichter, „neutraler“ Ton.' },
+    { q: 'Ordne jedem Pinyin seinen Ton zu.', pairs: [['mā', '1. Ton – hoch und gleich'], ['má', '2. Ton – steigt'], ['mǎ', '3. Ton – fällt, dann steigt'], ['mà', '4. Ton – fällt scharf']] },
+    { q: 'Welcher Ton ist <b>mǎ</b>?', c: ['1. Ton – hoch und gleich', '2. Ton – steigt', '3. Ton – fällt, dann steigt', '4. Ton – fällt scharf'], a: '3. Ton – fällt, dann steigt', keepOrder: true, tipp: 'Das Zeichen ˇ sieht aus wie ein kleines Tal: runter und wieder rauf.' },
+    { q: 'Welcher Ton ist <b>mà</b>?', c: ['1. Ton – hoch und gleich', '2. Ton – steigt', '3. Ton – fällt, dann steigt', '4. Ton – fällt scharf'], a: '4. Ton – fällt scharf', keepOrder: true },
+    { q: `${ZH('妈 mā')} und ${ZH('马 mǎ')} klingen fast gleich. Bedeuten sie dasselbe?`, tf: false, erk: '妈 mā = Mama, 马 mǎ = Pferd. Nur der Ton macht den Unterschied!' },
+    { q: 'Wie spricht man das <b>x</b> in <b>xièxie</b> (danke) ungefähr aus?', c: ['wie „ch“ in „ich“', 'wie „ks“ in „Hexe“', 'wie „s“ in „Sonne“', 'wie „z“ in „Zoo“'], a: 'wie „ch“ in „ich“' },
+    { q: `Zwei Bäume ${ZH('木木')} werden zu ${ZH('林')}. Was heißt das?`, c: ['Wald', 'Berg', 'Feuer', 'Mensch'], a: 'Wald' },
+    { q: 'Welches Zeichen ist ein <b>Berg</b>?', c: ['山', '人', '口', '火'], a: '山', tipp: 'Es hat drei Spitzen nach oben.' },
+    { q: 'Ordne die Bildzeichen zu.', pairs: [['人 rén', 'Mensch'], ['日 rì', 'Sonne'], ['口 kǒu', 'Mund'], ['火 huǒ', 'Feuer']] },
+  ],
+});
+
+thema('chinesisch', {
+  id: 'zh-hallo', title: 'Hallo & Danke', icon: '👋', gruppe: G1, desc: 'Begrüßen, verabschieden, danke und Entschuldigung sagen.',
+  lern: [
+    { h: 'Hallo!', html: `<p style="font-size:1.3em">${ZH('你好')} <b>nǐ hǎo</b> = Hallo</p><p>Wörtlich: ${ZH('你')} nǐ = du, ${ZH('好')} hǎo = gut → „Du gut!“</p><p>Zu Lehrern und älteren Menschen sagt man höflicher ${ZH('您好')} <b>nín hǎo</b> (您 = Sie).</p><p>${ZH('早上好')} zǎoshang hǎo = Guten Morgen · ${ZH('晚安')} wǎn'ān = Gute Nacht · ${ZH('再见')} zàijiàn = Tschüss</p>` },
+    { h: 'Danke & Entschuldigung', html: `<p>${ZH('谢谢')} <b>xièxie</b> = danke → Antwort: ${ZH('不客气')} <b>bú kèqi</b> = bitte, gern geschehen</p><p>${ZH('对不起')} <b>duìbuqǐ</b> = Entschuldigung → Antwort: ${ZH('没关系')} <b>méi guānxi</b> = macht nichts</p><div class="merke">谢谢 → 不客气 · 对不起 → 没关系</div>` },
+  ],
+  karten: ZH_KARTEN([
+    W('你好', 'nǐ hǎo', 'hallo|guten Tag|hi|servus'), W('再见', 'zàijiàn', 'tschüss|auf Wiedersehen|tschüs|baba|ciao'),
+    W('谢谢', 'xièxie', 'danke|danke schön'), W('不客气', 'bú kèqi', 'gern geschehen|bitte|keine Ursache|bitte gern'),
+    W('对不起', 'duìbuqǐ', 'Entschuldigung|entschuldige|Verzeihung|sorry|tut mir leid|es tut mir leid'), W('没关系', 'méi guānxi', 'macht nichts|kein Problem|schon gut|das macht nichts|nicht schlimm|passt schon'),
+    W('早上好', 'zǎoshang hǎo', 'guten Morgen'), W('晚安', "wǎn'ān", 'gute Nacht'),
+  ]),
+  fragen: [
+    { hoer: '你好', py: 'nǐ hǎo', q: '🎧 Hör zu! Was bedeutet das?', c: ['hallo', 'danke', 'tschüss', 'gute Nacht'], a: 'hallo' },
+    { hoer: '谢谢', py: 'xièxie', q: '🎧 Hör zu! Was bedeutet das?', c: ['danke', 'hallo', 'Entschuldigung', 'guten Morgen'], a: 'danke' },
+    { hoer: '再见', py: 'zàijiàn', q: '🎧 Hör zu! Was bedeutet das?', c: ['tschüss', 'danke', 'macht nichts', 'hallo'], a: 'tschüss' },
+    { q: `Jemand sagt ${ZH('谢谢')} xièxie zu dir. Was antwortest du?`, c: ['不客气 bú kèqi', '对不起 duìbuqǐ', '再见 zàijiàn', "晚安 wǎn'ān"], a: '不客气 bú kèqi', erk: '不客气 = gern geschehen.' },
+    { q: 'Du rempelst jemanden aus Versehen an. Was sagst du?', c: ['对不起 duìbuqǐ', '谢谢 xièxie', '你好 nǐ hǎo', '不客气 bú kèqi'], a: '对不起 duìbuqǐ' },
+    { q: `Jemand sagt ${ZH('对不起')} duìbuqǐ zu dir. Was antwortest du?`, c: ['没关系 méi guānxi', '谢谢 xièxie', "晚安 wǎn'ān", '你好 nǐ hǎo'], a: '没关系 méi guānxi', erk: '没关系 = macht nichts.' },
+    { q: 'Wie begrüßt du deine Lehrerin <b>besonders höflich</b>?', c: ['您好 nín hǎo', '再见 zàijiàn', "晚安 wǎn'ān", '没关系 méi guānxi'], a: '您好 nín hǎo', erk: '您 nín ist das höfliche „Sie“.' },
+    { q: `${ZH('你好')} besteht aus 你 nǐ und 好 hǎo. Was heißt ${ZH('好')}?`, c: ['gut', 'du', 'groß', 'danke'], a: 'gut', erk: '你 = du, 好 = gut → „Du gut!“ = Hallo.' },
+    { q: `${ZH('晚安')} wǎn'ān sagt man in der Früh beim Aufstehen.`, tf: false, erk: "晚安 = Gute Nacht. In der Früh sagt man 早上好 zǎoshang hǎo." },
+    { q: 'Ordne zu.', pairs: [['你好', 'hallo'], ['谢谢', 'danke'], ['再见', 'tschüss'], ['对不起', 'Entschuldigung']] },
+  ],
+});
+
+thema('chinesisch', {
+  id: 'zh-ich', title: 'Ich & du', icon: '🙋', gruppe: G1, desc: 'ich, du, er, sie – sagen, wie man heißt und woher man kommt.',
+  lern: [
+    { h: 'Ich, du, er, sie', html: `<p>${ZH('我')} wǒ = ich · ${ZH('你')} nǐ = du · ${ZH('他')} tā = er · ${ZH('她')} tā = sie · ${ZH('我们')} wǒmen = wir</p><p>他 und 她 klingen gleich! In 她 steckt 女 = Frau.</p><div class="merke">Verben ändern sich nie: 我是, 你是, 她是 – immer nur 是 shì (bin/bist/ist).</div>` },
+    { h: 'Wie heißt du?', html: `<p>${ZH('你叫什么名字？')} nǐ jiào shénme míngzi? = Wie heißt du?<br>(du · heißen · was · Name)</p><p>${ZH('我叫丽丽。')} wǒ jiào Lìlì = Ich heiße Lili.</p><p>${ZH('我是奥地利人。')} wǒ shì Àodìlì rén = Ich bin Österreicher/in. (Österreich + Mensch)</p><p>${ZH('的')} de = mein/dein: ${ZH('我的朋友')} wǒ de péngyou = mein Freund / meine Freundin</p>` },
+    { h: 'Fragen mit 吗', html: `<p>Hängt man ${ZH('吗')} <b>ma</b> an einen Satz, wird er eine Ja/Nein-Frage:</p><p>${ZH('你好。')} = Hallo → ${ZH('你好吗？')} nǐ hǎo ma? = Geht es dir gut?</p><p>Antwort: ${ZH('我很好。')} wǒ hěn hǎo = Mir geht es (sehr) gut.</p>` },
+  ],
+  karten: ZH_KARTEN([
+    W('我', 'wǒ', 'ich'), W('你', 'nǐ', 'du'), W('他', 'tā', 'er'), W('她', 'tā', 'sie (eine Frau)|sie'), W('我们', 'wǒmen', 'wir'),
+    W('是', 'shì', 'sein|bin|ist|bist|sind'), W('叫', 'jiào', 'heißen|heiße|heißt'), W('学生', 'xuésheng', 'Schüler|Schülerin|Student|Studentin'),
+    W('老师', 'lǎoshī', 'Lehrer|Lehrerin'), W('朋友', 'péngyou', 'Freund|Freundin'), W('中国', 'Zhōngguó', 'China'), W('奥地利', 'Àodìlì', 'Österreich'),
+    W('什么', 'shénme', 'was'), W('名字', 'míngzi', 'Name'),
+  ]),
+  fragen: [
+    { q: 'Bau den Satz: <b>„Ich bin Schülerin.“</b>', order: ['我 wǒ', '是 shì', '学生 xuésheng'] },
+    { q: 'Bau den Satz: <b>„Wie heißt du?“</b>', order: ['你 nǐ', '叫 jiào', '什么 shénme', '名字 míngzi'], erk: 'Wörtlich: Du heißen was Name? – das Fragewort steht dort, wo die Antwort hinkommt.' },
+    { q: 'Bau den Satz: <b>„Ich bin Österreicherin.“</b>', order: ['我 wǒ', '是 shì', '奥地利 Àodìlì', '人 rén'], erk: 'Österreich + Mensch = Österreicher/in.' },
+    { q: `Was heißt ${ZH('她是我的朋友。')}<br><small>tā shì wǒ de péngyou</small>`, c: ['Sie ist meine Freundin.', 'Er ist mein Lehrer.', 'Ich bin ihre Freundin.', 'Sie heißt Freundin.'], a: 'Sie ist meine Freundin.', erk: '的 de macht aus 我 „mein/meine“.' },
+    { hoer: '我叫丽丽。', py: 'wǒ jiào Lìlì', q: '🎧 Hör zu! Was bedeutet das?', c: ['Ich heiße Lili.', 'Du heißt Lili.', 'Ich bin Lehrerin.', 'Wie heißt du?'], a: 'Ich heiße Lili.' },
+    { q: `Wie macht man aus ${ZH('你好。')} (Hallo) die Frage <b>„Geht es dir gut?“</b>`, c: ['吗 ma ans Ende hängen', '什么 shénme vorne dazu', '不 bù in die Mitte', 'Nur lauter sprechen'], a: '吗 ma ans Ende hängen', erk: '你好吗？ nǐ hǎo ma? 吗 macht eine Ja/Nein-Frage.' },
+    { q: `Jemand fragt ${ZH('你好吗？')} Was antwortest du?`, c: ['我很好。 wǒ hěn hǎo', '我叫什么？ wǒ jiào shénme', '她是老师。 tā shì lǎoshī', '我们是中国。 wǒmen shì Zhōngguó'], a: '我很好。 wǒ hěn hǎo' },
+    { q: `${ZH('他')} (er) und ${ZH('她')} (sie) spricht man beide <b>tā</b> aus.`, tf: true, erk: 'Man hört keinen Unterschied – nur die Zeichen sind anders. In 她 steckt 女 = Frau.' },
+    { q: `${ZH('我 ___ 学生。')} <small>(Ich <b>bin</b> Schülerin.)</small>`, gap: ['是|shì'], tipp: 'Das Wort für „sein“ – auf Pinyin mit sh…' },
+    { q: 'Ordne zu.', pairs: [['我', 'ich'], ['你', 'du'], ['我们', 'wir'], ['老师', 'Lehrer/in']] },
+  ],
+});
+
+thema('chinesisch', {
+  id: 'zh-zahlen', title: 'Zahlen', icon: '🔢', gruppe: G2, desc: 'Von 0 bis 99 zählen – ganz logisch wie Bausteine.',
+  lern: [
+    { h: '0 bis 10', html: `<table class="tbl"><tr><td>${ZH('一')} yī 1</td><td>${ZH('二')} èr 2</td><td>${ZH('三')} sān 3</td><td>${ZH('四')} sì 4</td></tr><tr><td>${ZH('五')} wǔ 5</td><td>${ZH('六')} liù 6</td><td>${ZH('七')} qī 7</td><td>${ZH('八')} bā 8</td></tr><tr><td>${ZH('九')} jiǔ 9</td><td>${ZH('十')} shí 10</td><td>${ZH('零')} líng 0</td><td></td></tr></table><p>1, 2, 3 sind einfach Striche: 一 二 三 😊</p>` },
+    { h: 'Größere Zahlen = Bausteine', html: `<p>${ZH('十一')} = 10 + 1 = <b>11</b><br>${ZH('二十')} = 2 × 10 = <b>20</b><br>${ZH('二十五')} = 2 × 10 + 5 = <b>25</b></p><div class="merke">Zahl hinter der Zehn = plus (十二 = 12) · Zahl vor der Zehn = mal (二十 = 20)</div><p>Die 8 ${ZH('八')} gilt in China als Glückszahl.</p>` },
+  ],
+  karten: { f: `Welche Zahl ist ${ZH('{0}')}?`, r: 'Wie schreibt man <b>{1}</b> auf Chinesisch?', list: [
+    W('一', 'yī', '1|eins'), W('二', 'èr', '2|zwei'), W('三', 'sān', '3|drei'), W('四', 'sì', '4|vier'), W('五', 'wǔ', '5|fünf'), W('六', 'liù', '6|sechs'),
+    W('七', 'qī', '7|sieben'), W('八', 'bā', '8|acht'), W('九', 'jiǔ', '9|neun'), W('十', 'shí', '10|zehn'), W('零', 'líng', '0|null'),
+  ] },
+  fragen: [
+    { q: `${ZH('十一')} = 10 + 1. Welche Zahl ist das?`, a: ['11', 'elf'], c: ['101', '10', '12'] },
+    { q: `Welche Zahl ist ${ZH('二十')}?`, a: ['20', 'zwanzig'], c: ['12', '2', '200'], tipp: 'Die 2 steht VOR der Zehn → mal.' },
+    { q: `Welche Zahl ist ${ZH('十五')}?`, a: ['15', 'fünfzehn'], c: ['50', '51', '5'] },
+    { q: `Welche Zahl ist ${ZH('三十八')}?`, a: ['38', 'achtunddreißig'], c: ['83', '11', '308'], tipp: '三十 = 3 × 10, dann + 八.' },
+    { q: `Welche Zahl ist ${ZH('九十九')}?`, a: ['99', 'neunundneunzig'], c: ['19', '91', '909'] },
+    { q: 'Wie schreibt man <b>12</b>?', c: ['十二', '二十', '一二', '十一'], a: '十二', erk: 'Zuerst die Zehn, dann + 2: 十二 shí\'èr.' },
+    { q: 'Wie schreibt man <b>40</b>?', c: ['四十', '十四', '四四', '十十'], a: '四十', erk: '4 × 10 → die 4 steht vor der Zehn.' },
+    { q: `Rechne: ${ZH('二 + 三')} = ?`, c: ['五', '六', '四', '七'], a: '五' },
+    { q: 'Ordne von <b>klein nach groß</b>.', order: ['一', '三', '五', '八', '十'] },
+    { hoer: '五', py: 'wǔ', q: '🎧 Hör zu! Welche Zahl ist das?', c: ['5', '4', '8', '10'], a: '5' },
+    { hoer: '十', py: 'shí', q: '🎧 Hör zu! Welche Zahl ist das?', c: ['10', '4', '7', '1'], a: '10' },
+    { q: `Die ${ZH('八')} bā gilt in China als Glückszahl.`, tf: true, erk: '八 bā klingt ähnlich wie das Wort für „reich werden“.' },
+  ],
+});
+
+thema('chinesisch', {
+  id: 'zh-familie', title: 'Familie & Haustiere', icon: '👪', gruppe: G2, desc: 'Mama, Papa, Geschwister – und wer hat einen Hund?',
+  lern: [
+    { h: 'Meine Familie', html: `<p>${ZH('爸爸')} bàba = Papa · ${ZH('妈妈')} māma = Mama<br>${ZH('爷爷')} yéye = Opa · ${ZH('奶奶')} nǎinai = Oma (Papas Eltern)</p><p>Bei Geschwistern sagt man immer, ob sie <b>älter</b> oder <b>jünger</b> sind:</p><p>${ZH('哥哥')} gēge = älterer Bruder · ${ZH('弟弟')} dìdi = jüngerer Bruder<br>${ZH('姐姐')} jiějie = ältere Schwester · ${ZH('妹妹')} mèimei = jüngere Schwester</p><p>${ZH('我妈妈')} wǒ māma = meine Mama – bei der Familie reicht 我 (ohne 的).<br>${ZH('这是我妈妈。')} zhè shì wǒ māma = Das ist meine Mama. (这 zhè = das)</p><p>${ZH('家')} jiā = Familie, Zuhause · ${ZH('狗')} gǒu = Hund · ${ZH('猫')} māo = Katze</p>` },
+    { h: 'Haben – 有', html: `<p>${ZH('我有一个哥哥。')} wǒ yǒu yí ge gēge = Ich habe einen älteren Bruder.</p><p>Zwischen Zahl und Wort kommt ein <b>Zählwort</b>: bei Menschen ${ZH('个')} ge, bei vielen Tieren ${ZH('只')} zhī.<br>${ZH('我有一只猫。')} wǒ yǒu yì zhī māo = Ich habe eine Katze.</p><p>Nicht haben = ${ZH('没有')} méiyǒu: ${ZH('我没有狗。')} wǒ méiyǒu gǒu = Ich habe keinen Hund.</p><div class="merke">一 yī ändert vor anderen Wörtern den Ton: 一个 yí ge, 一只 yì zhī. Auch 不 bù wird vor einem 4. Ton zu bú (不客气 bú kèqi).</div>` },
+  ],
+  karten: ZH_KARTEN([
+    W('爸爸', 'bàba', 'Papa|Vater|Papi'), W('妈妈', 'māma', 'Mama|Mutter|Mami'), W('哥哥', 'gēge', 'älterer Bruder|großer Bruder'), W('弟弟', 'dìdi', 'jüngerer Bruder|kleiner Bruder'),
+    W('姐姐', 'jiějie', 'ältere Schwester|große Schwester'), W('妹妹', 'mèimei', 'jüngere Schwester|kleine Schwester'), W('爷爷', 'yéye', 'Opa|Großvater', 'Papas Papa'), W('奶奶', 'nǎinai', 'Oma|Großmutter', 'Papas Mama'),
+    W('家', 'jiā', 'Familie|Zuhause|zu Hause'), W('有', 'yǒu', 'haben|habe|hat|hast'), W('狗', 'gǒu', 'Hund'), W('猫', 'māo', 'Katze|Kater'),
+  ]),
+  fragen: [
+    { q: `Was ist der Unterschied zwischen ${ZH('哥哥')} gēge und ${ZH('弟弟')} dìdi?`, c: ['哥哥 ist älter, 弟弟 ist jünger', '哥哥 ist jünger, 弟弟 ist älter', 'Es gibt keinen Unterschied', '哥哥 ist der Bruder, 弟弟 der Cousin'], a: '哥哥 ist älter, 弟弟 ist jünger' },
+    { q: 'Bau den Satz: <b>„Das ist meine Mama.“</b>', order: ['这 zhè', '是 shì', '我 wǒ', '妈妈 māma'], erk: '这 zhè = das/dies.' },
+    { q: 'Bau den Satz: <b>„Ich habe einen älteren Bruder.“</b>', order: ['我 wǒ', '有 yǒu', '一个 yí ge', '哥哥 gēge'] },
+    { q: 'Wie sagt man <b>„meine Mama“</b>?', c: ['我妈妈 wǒ māma', '你妈妈 nǐ māma', '妈妈我 māma wǒ', '我爸爸 wǒ bàba'], a: '我妈妈 wǒ māma' },
+    { q: `Was heißt ${ZH('我没有狗。')}<br><small>wǒ méiyǒu gǒu</small>`, c: ['Ich habe keinen Hund.', 'Ich habe einen Hund.', 'Mein Hund ist klein.', 'Ich mag Hunde.'], a: 'Ich habe keinen Hund.' },
+    { hoer: '我有一个姐姐。', py: 'wǒ yǒu yí ge jiějie', q: '🎧 Hör zu! Was bedeutet das?', c: ['Ich habe eine ältere Schwester.', 'Ich habe einen älteren Bruder.', 'Das ist meine Mama.', 'Ich habe keine Schwester.'], a: 'Ich habe eine ältere Schwester.' },
+    { hoer: '妈妈', py: 'māma', q: '🎧 Hör zu! Was bedeutet das?', c: ['Mama', 'Papa', 'Oma', 'Pferd'], a: 'Mama' },
+    { q: `Panda heißt ${ZH('熊猫')} xióngmāo. 猫 heißt „Katze“ – und 熊 heißt …`, c: ['Bär', 'Hund', 'Baum', 'groß'], a: 'Bär', erk: 'Bär-Katze = Panda 🐼' },
+    { q: `Bei Tieren sagt man oft ${ZH('一只')} yì zhī statt ${ZH('一个')} yí ge.`, tf: true, erk: '我有一只猫 = Ich habe eine Katze.' },
+    { q: 'Ordne zu.', pairs: [['爸爸', 'Papa'], ['姐姐', 'ältere Schwester'], ['弟弟', 'jüngerer Bruder'], ['猫', 'Katze']] },
+  ],
+});
+
+thema('chinesisch', {
+  id: 'zh-essen', title: 'Essen & Trinken', icon: '🍜', gruppe: G2, desc: 'Reis, Nudeln, Tee – sagen, was man mag und möchte.',
+  lern: [
+    { h: 'Was gibt’s?', html: `<p>${ZH('米饭')} mǐfàn = Reis · ${ZH('面条')} miàntiáo = Nudeln · ${ZH('饺子')} jiǎozi = Teigtaschen<br>${ZH('苹果')} píngguǒ = Apfel · ${ZH('水')} shuǐ = Wasser · ${ZH('茶')} chá = Tee · ${ZH('牛奶')} niúnǎi = Milch</p><p>Gegessen wird oft mit Stäbchen ${ZH('筷子')} kuàizi 🥢.</p>` },
+    { h: 'Ich mag … / ich möchte …', html: `<p>${ZH('吃')} chī = essen · ${ZH('喝')} hē = trinken</p><p>${ZH('我喜欢吃面条。')} wǒ xǐhuan chī miàntiáo = Ich esse gern Nudeln. (ich · mögen · essen · Nudeln)<br>${ZH('我要水。')} = Ich möchte Wasser.<br>${ZH('很好吃！')} hěn hǎochī = Sehr lecker!</p><div class="merke">不 bù vor dem Verb = nicht: 我不喝牛奶 wǒ bù hē niúnǎi = Ich trinke keine Milch.</div>` },
+  ],
+  karten: ZH_KARTEN([
+    W('水', 'shuǐ', 'Wasser'), W('茶', 'chá', 'Tee'), W('牛奶', 'niúnǎi', 'Milch'), W('米饭', 'mǐfàn', 'Reis'), W('面条', 'miàntiáo', 'Nudeln'),
+    W('饺子', 'jiǎozi', 'Teigtaschen|Jiaozi|Dumplings|Maultaschen'), W('苹果', 'píngguǒ', 'Apfel|Äpfel'), W('吃', 'chī', 'essen|esse|isst'), W('喝', 'hē', 'trinken|trinke|trinkst'),
+    W('喜欢', 'xǐhuan', 'mögen|mag|gern haben|gern'), W('好吃', 'hǎochī', 'lecker|schmeckt gut|köstlich'), W('要', 'yào', 'wollen|möchten|möchte|will'),
+  ]),
+  fragen: [
+    { q: 'Bau den Satz: <b>„Ich esse Reis.“</b>', order: ['我 wǒ', '吃 chī', '米饭 mǐfàn'] },
+    { q: 'Bau den Satz: <b>„Ich trinke gern Tee.“</b>', order: ['我 wǒ', '喜欢 xǐhuan', '喝 hē', '茶 chá'], erk: 'Wörtlich: Ich mögen trinken Tee.' },
+    { q: 'Bau den Satz: <b>„Ich möchte Wasser.“</b>', order: ['我 wǒ', '要 yào', '水 shuǐ'] },
+    { q: `Was heißt ${ZH('很好吃！')}<br><small>hěn hǎochī</small>`, c: ['Sehr lecker!', 'Ich habe Hunger.', 'Guten Appetit!', 'Ich mag das nicht.'], a: 'Sehr lecker!' },
+    { q: `Was heißt ${ZH('我不喝牛奶。')}<br><small>wǒ bù hē niúnǎi</small>`, c: ['Ich trinke keine Milch.', 'Ich trinke gern Milch.', 'Ich möchte Milch.', 'Ich esse keinen Reis.'], a: 'Ich trinke keine Milch.' },
+    { q: `${ZH('我 ___ 茶。')} <small>(Ich <b>trinke</b> Tee.)</small>`, gap: ['喝|hē'], tipp: 'trinken = h…' },
+    { q: 'Womit isst man in China meistens?', c: ['mit Stäbchen', 'nur mit den Fingern', 'mit Messer und Gabel', 'mit dem Strohhalm'], a: 'mit Stäbchen', erk: 'Stäbchen = 筷子 kuàizi 🥢' },
+    { hoer: '米饭', py: 'mǐfàn', q: '🎧 Hör zu! Was ist das?', c: ['Reis', 'Nudeln', 'Tee', 'Apfel'], a: 'Reis' },
+    { hoer: '我喜欢吃面条。', py: 'wǒ xǐhuan chī miàntiáo', q: '🎧 Hör zu! Was bedeutet das?', c: ['Ich esse gern Nudeln.', 'Ich trinke gern Tee.', 'Ich möchte Reis.', 'Ich mag keine Nudeln.'], a: 'Ich esse gern Nudeln.' },
+    { q: 'Ordne zu.', pairs: [['水', 'Wasser'], ['茶', 'Tee'], ['米饭', 'Reis'], ['苹果', 'Apfel']] },
+  ],
+});
+
+thema('chinesisch', {
+  id: 'zh-farben', title: 'Farben & Tiere', icon: '🎨', gruppe: G2, desc: 'Rot bringt Glück – und welches Tier ist das Jahr 2026?',
+  lern: [
+    { h: 'Farben', html: `<p>Fast alle Farben enden auf ${ZH('色')} sè = Farbe:</p><p>${ZH('红色')} hóngsè rot · ${ZH('蓝色')} lánsè blau · ${ZH('绿色')} lǜsè grün<br>${ZH('黄色')} huángsè gelb · ${ZH('白色')} báisè weiß · ${ZH('黑色')} hēisè schwarz</p><div class="merke">Rot ist in China die Glücksfarbe – zu Neujahr gibt es rote Umschläge 🧧.</div>` },
+    { h: 'Tiere', html: `<p>${ZH('熊猫')} xióngmāo Panda · ${ZH('鱼')} yú Fisch · ${ZH('鸟')} niǎo Vogel · ${ZH('马')} mǎ Pferd · ${ZH('龙')} lóng Drache · ${ZH('兔子')} tùzi Hase</p><p>Im chinesischen Kalender gehört jedes Jahr zu einem Tier. <b>2026 ist das Jahr des Pferdes</b> 马 (ab dem Neujahrsfest am 17. Februar 2026).</p>` },
+  ],
+  karten: ZH_KARTEN([
+    W('红色', 'hóngsè', 'rot'), W('蓝色', 'lánsè', 'blau'), W('绿色', 'lǜsè', 'grün'), W('黄色', 'huángsè', 'gelb'), W('白色', 'báisè', 'weiß'), W('黑色', 'hēisè', 'schwarz'),
+    W('熊猫', 'xióngmāo', 'Panda|Pandabär'), W('鱼', 'yú', 'Fisch'), W('鸟', 'niǎo', 'Vogel'), W('马', 'mǎ', 'Pferd'), W('龙', 'lóng', 'Drache|Drachen'), W('兔子', 'tùzi', 'Hase|Kaninchen'),
+  ]),
+  fragen: [
+    { q: `${ZH('色')} sè steckt in fast allen Farben. Was bedeutet es?`, c: ['Farbe', 'Tier', 'schön', 'hell'], a: 'Farbe' },
+    { q: 'Welche Farbe bringt in China Glück, z. B. zu Neujahr?', c: ['红色 hóngsè – rot', '白色 báisè – weiß', '黑色 hēisè – schwarz', '绿色 lǜsè – grün'], a: '红色 hóngsè – rot' },
+    { q: 'Bau den Satz: <b>„Ich mag Pandas.“</b>', order: ['我 wǒ', '喜欢 xǐhuan', '熊猫 xióngmāo'] },
+    { q: '2026 ist im chinesischen Kalender das Jahr des …', c: ['Pferdes 马', 'Drachen 龙', 'Hasen 兔', 'Pandas 熊猫'], a: 'Pferdes 马', erk: 'Das Pferdejahr begann mit dem Neujahrsfest am 17. Februar 2026.' },
+    { q: `${ZH('马')} mǎ heißt …`, c: ['Pferd', 'Mama', 'Fisch', 'Drache'], a: 'Pferd', falsch: { Mama: 'Mama ist 妈 mā – anderer Ton, anderes Zeichen!' } },
+    { hoer: '红色', py: 'hóngsè', q: '🎧 Hör zu! Welche Farbe ist das?', c: ['rot', 'blau', 'gelb', 'schwarz'], a: 'rot' },
+    { hoer: '熊猫', py: 'xióngmāo', q: '🎧 Hör zu! Welches Tier ist das?', c: ['Panda', 'Katze', 'Pferd', 'Vogel'], a: 'Panda' },
+    { q: 'Ordne die Farben zu.', pairs: [['红色', 'rot'], ['蓝色', 'blau'], ['黄色', 'gelb'], ['白色', 'weiß']] },
+    { q: 'Ordne die Tiere zu.', pairs: [['鱼', 'Fisch'], ['鸟', 'Vogel'], ['龙', 'Drache'], ['兔子', 'Hase']] },
+  ],
+});
+</script>
+<script>
 /* ===== Tests & Schularbeiten aus dem Stoff =====
    test({ id: 'bio-test-1', fach: 'biologie', name: 'Bio-Test', date: '2026-12-03', themen: ['bio-wirbeltiere'], info: 'Buch S. 20–31' });
    (Eltern können im Elternbereich zusätzlich eigene Tests eintragen und Termine ändern.) */
@@ -1083,7 +1285,7 @@ test({ id: 'bio-test-pflanzen', fach: 'biologie', name: 'Bio-Test Pflanzen', dat
 <script>
 /* ===== Fit mit Fuxi – App-Logik (Konzept wie „Mathe mit Euli“, für alle Fächer) ===== */
 const KEY = 'fuxi.v1';
-const APP_VER = '28.11.2026 10:06';
+const APP_VER = '29.11.2026 10:27';
 const AVATARS = ['🦊', '🐱', '🐼', '🦄', '🐰', '🐯', '🐸', '🐨', '🦋', '🐬', '🌸', '⭐'];
 const TITLES = ['Wissens-Entdeckerin', 'Lern-Lehrling', 'Fakten-Sammlerin', 'Wissens-Detektivin', 'Lern-Forscherin', 'Test-Heldin', 'Wissens-Genie', 'Lern-Profi', 'Wissens-Meisterin', 'Fuxi-Legende'];
 const PRAISE = ['Super gemacht! 🌟', 'Richtig! Du bist spitze! 🎉', 'Genau so! 💪', 'Perfekt! ✨', 'Klasse, das sitzt! 🙌', 'Wow, richtig! 🚀', 'Bravo! 🦊', 'Schlau wie ein Fuchs! 🧠'];
@@ -1344,11 +1546,15 @@ function say(html, lang = 'de') {
   if (!('speechSynthesis' in window)) return toast('Vorlesen geht in diesem Browser leider nicht.');
   try {
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(speakable(html)); u.lang = lang === 'en' ? 'en-GB' : 'de-AT'; u.rate = 0.92;
-    const v = speechSynthesis.getVoices().find(v => lang === 'en' ? /^en/i.test(v.lang) : /^de/i.test(v.lang)); if (v) u.voice = v;
+    const u = new SpeechSynthesisUtterance(speakable(html)); u.lang = { en: 'en-GB', zh: 'zh-CN' }[lang] || 'de-AT'; u.rate = lang === 'zh' ? 0.75 : 0.92;
+    const v = speechSynthesis.getVoices().find(v => new RegExp('^' + (lang === 'en' || lang === 'zh' ? lang : 'de'), 'i').test(v.lang)); if (v) u.voice = v;
     speechSynthesis.speak(u);
   } catch (e) { }
 }
+// Chinesisch: nur die Zeichen vorsprechen (ohne Pinyin und Deutsch)
+const zhOf = s => (plain(s).match(/[\u3400-\u9fff，。？！、]+/g) || []).join('，');
+const hasZhVoice = () => 'speechSynthesis' in window && speechSynthesis.getVoices().some(v => /^zh/i.test(v.lang));
+function sayZh(s) { const z = zhOf(s); if (z && 'speechSynthesis' in window) say(z, 'zh'); }
 function toast(msg, ms = 2600) {
   let box = $('#toasts'); if (!box) { box = document.createElement('div'); box.id = 'toasts'; document.body.appendChild(box); }
   while (box.children.length >= 2) box.firstChild.remove();
@@ -1440,6 +1646,8 @@ function makeTask(qid, level, test = false) {
   if (t.kind === 'order') t.pool = shuffle(q.order.map((x, i) => ({ x, i })));
   if (t.kind === 'match') t.rights = shuffle([...new Set(q.pairs.map(p => p[1]))]);
   // automatische Tipps, wenn keine im Stoff stehen
+  const zhA = t.kind === 'text' && !t.tipp.length && /[\u3400-\u9fff]/.test(q.a[0]) && q.a[0].split(' · ');
+  if (zhA && zhA[1]) t.tipp = [`Auf Pinyin beginnt es mit <b>${esc(zhA[1][0])}…</b>`, `So sieht es aus: <b class="zh">${esc(zhA[0])}</b> – wie spricht man das?`];
   if (t.kind === 'text' && !t.tipp.length) { const a = plain(q.a[0]); t.tipp = [`Es beginnt mit <b>„${esc(a[0])}“</b> …`, `Es hat ${a.length} Zeichen: <b>${esc(a[0])}${'·'.repeat(Math.max(0, a.length - 2))}${a.length > 1 ? esc(a[a.length - 1]) : ''}</b>`]; }
   if (t.kind === 'gap' && !t.tipp.length) t.tipp = [`Anfangsbuchstaben: ${q.gap.map(g => `<b>${esc(String(g).split('|')[0][0])}…</b>`).join(', ')}`];
   t.qid = qid; return t;
@@ -1508,9 +1716,11 @@ function mountTask(box, t, { onResult, onNext, nextLabel = 'Weiter ➜', test = 
   const th = THEMA[t.thema], f = FACH[th.fach], twoOpts = (t.kind === 'choice' || t.kind === 'tf') && t.c.length <= 2, maxTries = test || twoOpts ? 1 : 2;
   let tries = 0, hints = 0, done = false; const t0 = Date.now();
   const hintList = [...t.tipp]; if (t.kind === 'choice' && t.c.length >= 3) hintList.push('__drop');
-  box.innerHTML = `<div class="task">
+  const zh = f.lang === 'zh', zhQ = zh && (t.hoer || zhOf(t.q));
+  box.innerHTML = `<div class="task${zh ? ' zh-task' : ''}">
     <div class="meta">${f.icon} ${f.name} · ${th.title}${t.fromMistake ? ' · 🔁 aus der Fehler-Kiste' : ''}${test ? ' · ohne Tipps' : t.level === 3 && ['text', 'gap'].includes(t.kind) ? ' · ✍️ selbst schreiben' : ''}</div>
-    <div class="q-row"><div class="q">${qHTML(t)}</div>${S.settings.voice ? '<button class="icon-btn" data-say title="Vorlesen">🔊</button>' : ''}</div>
+    <div class="q-row"><div class="q">${qHTML(t)}</div>${S.settings.voice && !zh ? '<button class="icon-btn" data-say title="Vorlesen">🔊</button>' : zhQ && !t.hoer ? '<button class="icon-btn" data-zh title="Auf Chinesisch anhören">🔊</button>' : ''}</div>
+    ${t.hoer ? `<div class="hoer"><button class="btn blue big" data-zh>🔊 Anhören</button><button class="btn ghost" data-slow title="langsam">🐢</button><div class="hoer-alt small"><span data-novoice></span><button class="linkbtn" data-zeig>Kein Ton? 👀 Zeig es mir</button><span class="zh hidden" data-ztxt>${t.hoer}${t.py ? ` · ${t.py}` : ''}</span></div></div>` : ''}
     ${t.bild ? `<div class="visual">${t.bild}</div>` : ''}
     <div class="answer-area">${answerHTML(t)}</div>
     <div class="hint-box hidden">${fuxi('think', 58)}<div class="hb"></div></div></div>
@@ -1526,6 +1736,11 @@ function mountTask(box, t, { onResult, onNext, nextLabel = 'Weiter ➜', test = 
     updHint();
   };
   updHint(); hBtn.onclick = showHint;
+  const zeig = () => { $('[data-zeig]', box)?.classList.add('hidden'); $('[data-ztxt]', box)?.classList.remove('hidden'); };
+  const playZh = slow => { if (!('speechSynthesis' in window)) { zeig(); return toast('Ton geht hier nicht – ich zeig es dir 👀'); } speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(zhQ); u.lang = 'zh-CN'; u.rate = slow ? 0.45 : 0.75; const v = speechSynthesis.getVoices().find(v => /^zh/i.test(v.lang)); if (v) u.voice = v; speechSynthesis.speak(u); };
+  $$('[data-zh]', box).forEach(b => b.onclick = () => playZh(false)); $('[data-slow]', box)?.addEventListener('click', () => playZh(true));
+  $('[data-zeig]', box)?.addEventListener('click', zeig);
+  if (t.hoer) setTimeout(() => { if ('speechSynthesis' in window && !hasZhVoice()) $('[data-novoice]', box).textContent = 'Auf diesem Gerät ist keine chinesische Stimme installiert. '; playZh(false); }, 350);
   $('[data-say]', box)?.addEventListener('click', () => say(t.q + (t.c ? '. Antworten: ' + t.c.map(plain).join(', ') : ''), f.lang && t.sayEn ? 'en' : 'de'));
   if (t.kind === 'order') {
     const seq = $('[data-seq]', box), pool = $('[data-pool]', box);
@@ -1543,6 +1758,7 @@ function mountTask(box, t, { onResult, onNext, nextLabel = 'Weiter ➜', test = 
     $('[data-next]', box).onclick = () => onNext && onNext();
     setTimeout(() => $('[data-next]', box)?.focus(), 60);
     onResult && onResult({ ok, tries, hints, sec, xp });
+    if (zh && S.settings.sound && t.kind !== 'match') setTimeout(() => sayZh(t.hoer || zhOf(answerText(t)) || t.q), 250);
     return xp;
   };
   const erkHTML = () => t.erk ? `<div style="margin-top:8px">📌 ${t.erk}</div>` : '';
@@ -1794,7 +2010,7 @@ const VIEWS = {
 
   cards(c) {
     const qid = c.list[c.i], q = FRAGE[qid], th = THEMA[q.thema], f = FACH[th.fach];
-    const front = q.kind === 'gap' ? q.q.replace(/_{3,}/g, '<u>&nbsp;?&nbsp;</u>') : q.kind === 'tf' ? q.q + '<div class="small muted" style="margin-top:8px">Richtig oder falsch?</div>' : q.q;
+    const front = q.hoer ? `${q.q}<div class="zh" style="font-size:1.6em;margin-top:10px">${q.hoer}</div>${q.py ? `<div class="small muted">${q.py}</div>` : ''}` : q.kind === 'gap' ? q.q.replace(/_{3,}/g, '<u>&nbsp;?&nbsp;</u>') : q.kind === 'tf' ? q.q + '<div class="small muted" style="margin-top:8px">Richtig oder falsch?</div>' : q.q;
     app().innerHTML = `<div class="task-wrap"><div class="focusbar"><button class="x-btn" onclick="go(BACK||'home',...(BACK_ARGS||[]))" aria-label="Beenden">✕</button><div class="progress"><i style="width:${c.i / c.list.length * 100}%"></i></div><div class="combo">🃏 ${c.i + 1}/${c.list.length}</div></div>
       <div class="flash" id="fl"><div class="fc"><div class="side front"><small>${f.icon} ${th.title}</small>${front}<div class="small muted" style="margin-top:16px">👆 Tippen zum Umdrehen</div></div>
       <div class="side back"><small>Antwort</small>${answerText(q)}${q.erk ? `<div class="erk">${q.erk}</div>` : ''}</div></div></div>
