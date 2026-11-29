@@ -436,6 +436,11 @@ table.xl td.hl{outline:2.5px solid #107c41;outline-offset:-2px;background:#fff}
 .hoer-alt{width:100%;text-align:center}
 .hoer-alt .zh{font-size:1.6em;display:block;margin-top:6px}
 .linkbtn{background:none;border:0;color:var(--muted);text-decoration:underline;font:inherit;font-weight:700;cursor:pointer}
+.node.locked .disc{background:#e9e1da;box-shadow:0 7px 0 #d6cabe;filter:grayscale(1);opacity:.75}
+.node.locked .nt{color:var(--muted)}
+.node .disc.now{animation:nowPulse 1.6s ease-in-out infinite}
+@keyframes nowPulse{0%,100%{outline:0 solid transparent}50%{outline:6px solid #ffd2c0}}
+.kurs-card{border-color:#ffc9b3;box-shadow:0 4px 0 #ffc9b3}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#ff6b2c">
@@ -540,7 +545,7 @@ const FAECHER = [
   { id: 'biologie', name: 'Biologie', icon: '🌿', c: '#58cc02', d: '#46a302' },
   { id: 'physik', name: 'Physik', icon: '⚡', c: '#7c4dff', d: '#5b2fd6' },
   { id: 'dgb', name: 'Digitale Grundbildung', icon: '💻', c: '#ff6fae', d: '#e0458b' },
-  { id: 'chinesisch', name: 'Chinesisch', icon: '🐼', c: '#d62828', d: '#a4161a', spell: true, lang: 'zh' },
+  { id: 'chinesisch', name: 'Chinesisch', icon: '🐼', c: '#d62828', d: '#a4161a', spell: true, lang: 'zh', kurs: true },
 ];
 const FACH = Object.fromEntries(FAECHER.map(f => [f.id, f]));
 const THEMEN = [], THEMA = {}, FRAGE = {}, TESTS_C = [];
@@ -1274,6 +1279,127 @@ thema('chinesisch', {
     { q: 'Ordne die Tiere zu.', pairs: [['鱼', 'Fisch'], ['鸟', 'Vogel'], ['龙', 'Drache'], ['兔子', 'Hase']] },
   ],
 });
+
+const G3 = '🐼 Einheit 3 · Meine Woche', G4 = '🐼 Einheit 4 · Unterwegs';
+
+thema('chinesisch', {
+  id: 'zh-zeit', title: 'Tage & Alter', icon: '📅', gruppe: G3, desc: 'Heute, morgen, die Wochentage – und wie alt bist du?',
+  lern: [
+    { h: 'Heute, morgen, gestern', html: `<p>${ZH('今天')} jīntiān = heute · ${ZH('明天')} míngtiān = morgen · ${ZH('昨天')} zuótiān = gestern</p><p>In allen steckt ${ZH('天')} tiān = Tag.</p>` },
+    { h: 'Die Wochentage – ganz einfach!', html: `<p>${ZH('星期')} xīngqī = Woche. Dann einfach zählen:</p><p>${ZH('星期一')} Montag (Woche 1) · ${ZH('星期二')} Dienstag · ${ZH('星期三')} Mittwoch · ${ZH('星期四')} Donnerstag · ${ZH('星期五')} Freitag · ${ZH('星期六')} Samstag</p><p>Nur der Sonntag hat keine Zahl: ${ZH('星期天')} xīngqītiān.</p><p>${ZH('今天星期几？')} jīntiān xīngqī jǐ? = Welcher Tag ist heute?<br>${ZH('今天星期三。')} = Heute ist Mittwoch. (Man kann auch 今天<b>是</b>星期三 sagen.)</p><div class="merke">几 jǐ = wie viel? – fragt nach einer Zahl.</div>` },
+    { h: 'Wie alt bist du?', html: `<p>${ZH('你几岁？')} nǐ jǐ suì? = Wie alt bist du?<br>${ZH('我十二岁。')} wǒ shí'èr suì = Ich bin zwölf Jahre alt.</p><div class="merke">岁 suì = Jahre alt – meistens ohne 是.</div>` },
+  ],
+  karten: ZH_KARTEN([
+    W('今天', 'jīntiān', 'heute'), W('明天', 'míngtiān', 'morgen'), W('昨天', 'zuótiān', 'gestern'),
+    W('星期一', 'xīngqīyī', 'Montag'), W('星期二', 'xīngqī\'èr', 'Dienstag'), W('星期三', 'xīngqīsān', 'Mittwoch'), W('星期四', 'xīngqīsì', 'Donnerstag'),
+    W('星期五', 'xīngqīwǔ', 'Freitag'), W('星期六', 'xīngqīliù', 'Samstag'), W('星期天', 'xīngqītiān', 'Sonntag'), W('岁', 'suì', 'Jahre alt|Jahre'),
+  ]),
+  fragen: [
+    { q: `Montag ist ${ZH('星期一')} (Woche + 1). Was ist ${ZH('星期五')}?`, c: ['Freitag', 'Donnerstag', 'Samstag', 'Mittwoch'], a: 'Freitag', tipp: 'Zähl: Montag = 1, Dienstag = 2 …' },
+    { q: `Heute ist ${ZH('星期四')} (Donnerstag). Was ist <b>morgen</b>?`, c: ['星期五', '星期三', '星期六', '星期四'], a: '星期五' },
+    { q: 'Welcher Wochentag hat <b>keine</b> Zahl?', c: ['Sonntag 星期天', 'Montag 星期一', 'Samstag 星期六', 'Mittwoch 星期三'], a: 'Sonntag 星期天' },
+    { q: 'Bau den Satz: <b>„Heute ist Mittwoch.“</b> (Fang mit „heute“ an.)', order: ['今天 jīntiān', '是 shì', '星期三 xīngqīsān'] },
+    { q: 'Bau den Satz: <b>„Ich bin zwölf Jahre alt.“</b>', order: ['我 wǒ', '十二 shí\'èr', '岁 suì'] },
+    { q: `${ZH('今天星期 ___ ？')} <small>(Welcher Tag ist heute?)</small>`, gap: ['几|jǐ'], tipp: 'Das Fragewort für Zahlen: j…' },
+    { q: `Was heißt ${ZH('你几岁？')}<br><small>nǐ jǐ suì</small>`, c: ['Wie alt bist du?', 'Wie heißt du?', 'Welcher Tag ist heute?', 'Wie viele Geschwister hast du?'], a: 'Wie alt bist du?' },
+    { q: `${ZH('昨天')} zuótiān heißt „morgen“.`, tf: false, erk: '昨天 = gestern, 明天 míngtiān = morgen.' },
+    { hoer: '明天', py: 'míngtiān', q: '🎧 Hör zu! Was bedeutet das?', c: ['morgen', 'heute', 'gestern', 'Sonntag'], a: 'morgen' },
+    { hoer: '星期六', py: 'xīngqīliù', q: '🎧 Hör zu! Welcher Tag ist das?', c: ['Samstag', 'Sonntag', 'Montag', 'Freitag'], a: 'Samstag' },
+  ],
+});
+
+thema('chinesisch', {
+  id: 'zh-schule', title: 'Schule & Sprachen', icon: '🎒', gruppe: G3, desc: 'Buch, Stift, Schule – und welche Sprachen kannst du?',
+  lern: [
+    { h: 'In der Schule', html: `<p>${ZH('学校')} xuéxiào = Schule · ${ZH('同学')} tóngxué = Mitschüler/in · ${ZH('书')} shū = Buch · ${ZH('本子')} běnzi = Heft · ${ZH('笔')} bǐ = Stift</p><p>${ZH('学习')} xuéxí = lernen: ${ZH('我学习中文。')} wǒ xuéxí Zhōngwén = Ich lerne Chinesisch.</p>` },
+    { h: 'Sprachen', html: `<p>${ZH('中文')} Zhōngwén = Chinesisch · ${ZH('德语')} Déyǔ = Deutsch · ${ZH('英语')} Yīngyǔ = Englisch (语 yǔ = Sprache)</p><p>${ZH('会')} huì = können (etwas gelernt haben) · ${ZH('说')} shuō = sprechen · ${ZH('和')} hé = und</p><p>${ZH('我会说德语和英语。')} = Ich kann Deutsch und Englisch sprechen.<br>${ZH('你会说中文吗？')} = Kannst du Chinesisch sprechen?<br>${ZH('我会说一点儿。')} wǒ huì shuō yìdiǎnr = Ich kann ein bisschen.</p>` },
+  ],
+  karten: ZH_KARTEN([
+    W('学校', 'xuéxiào', 'Schule'), W('同学', 'tóngxué', 'Mitschüler|Mitschülerin|Klassenkamerad|Klassenkameradin'), W('书', 'shū', 'Buch'), W('本子', 'běnzi', 'Heft'), W('笔', 'bǐ', 'Stift|Kuli|Kugelschreiber'),
+    W('学习', 'xuéxí', 'lernen|studieren'), W('中文', 'Zhōngwén', 'Chinesisch'), W('德语', 'Déyǔ', 'Deutsch'), W('英语', 'Yīngyǔ', 'Englisch'),
+    W('说', 'shuō', 'sprechen|sagen|reden'), W('会', 'huì', 'können|kann'), W('和', 'hé', 'und'),
+  ]),
+  fragen: [
+    { q: 'Bau den Satz: <b>„Ich lerne Chinesisch.“</b>', order: ['我 wǒ', '学习 xuéxí', '中文 Zhōngwén'] },
+    { q: 'Bau den Satz: <b>„Ich kann Deutsch sprechen.“</b>', order: ['我 wǒ', '会 huì', '说 shuō', '德语 Déyǔ'] },
+    { q: `Was heißt ${ZH('你会说中文吗？')}<br><small>nǐ huì shuō Zhōngwén ma</small>`, c: ['Kannst du Chinesisch sprechen?', 'Lernst du Chinesisch?', 'Ich kann Chinesisch sprechen.', 'Wo ist die Schule?'], a: 'Kannst du Chinesisch sprechen?' },
+    { q: `Jemand fragt ${ZH('你会说中文吗？')} Du kannst ein bisschen. Was sagst du?`, c: ['我会说一点儿。 wǒ huì shuō yìdiǎnr', '我不喝茶。 wǒ bù hē chá', '我是学校。 wǒ shì xuéxiào', '再见。 zàijiàn'], a: '我会说一点儿。 wǒ huì shuō yìdiǎnr' },
+    { q: `In ${ZH('德语')} und ${ZH('英语')} steckt ${ZH('语')} yǔ. Was bedeutet es?`, c: ['Sprache', 'Land', 'Buch', 'Schule'], a: 'Sprache' },
+    { q: `${ZH('学校')} xuéxiào und ${ZH('学习')} xuéxí beginnen beide mit 学 – das Zeichen für …`, c: ['lernen', 'essen', 'schlafen', 'spielen'], a: 'lernen', erk: '学校 = Lern-Ort = Schule, 学习 = lernen, 学生 = Lernender = Schüler.' },
+    { hoer: '我会说英语。', py: 'wǒ huì shuō Yīngyǔ', q: '🎧 Hör zu! Was bedeutet das?', c: ['Ich kann Englisch sprechen.', 'Ich lerne Deutsch.', 'Kannst du Englisch?', 'Ich habe ein Buch.'], a: 'Ich kann Englisch sprechen.' },
+    { hoer: '学校', py: 'xuéxiào', q: '🎧 Hör zu! Was bedeutet das?', c: ['Schule', 'Buch', 'Stift', 'Heft'], a: 'Schule' },
+    { q: 'Ordne zu.', pairs: [['书', 'Buch'], ['笔', 'Stift'], ['本子', 'Heft'], ['同学', 'Mitschüler/in']] },
+  ],
+});
+
+thema('chinesisch', {
+  id: 'zh-hobby', title: 'Hobbys', icon: '⚽', gruppe: G3, desc: 'Schwimmen, tanzen, zocken – was machst du gern?',
+  lern: [
+    { h: 'Was machst du gern?', html: `<p>${ZH('你喜欢做什么？')} nǐ xǐhuan zuò shénme? = Was machst du gern? (做 zuò = machen)</p><p>${ZH('我喜欢游泳。')} = Ich schwimme gern.</p><p>${ZH('游泳')} yóuyǒng schwimmen · ${ZH('跳舞')} tiàowǔ tanzen · ${ZH('唱歌')} chànggē singen · ${ZH('画画')} huà huà malen<br>${ZH('踢足球')} tī zúqiú Fußball spielen · ${ZH('弹钢琴')} tán gāngqín Klavier spielen · ${ZH('玩游戏')} wán yóuxì Computerspiele spielen<br>${ZH('看书')} kàn shū lesen (看 = schauen) · ${ZH('看电视')} kàn diànshì fernsehen</p>` },
+    { h: 'Auch – 也', html: `<p>${ZH('也')} yě = auch. Es steht <b>vor</b> dem Verb:</p><p>${ZH('我也喜欢唱歌。')} wǒ yě xǐhuan chànggē = Ich singe auch gern.<br>${ZH('我也是！')} wǒ yě shì = Ich auch!</p><div class="merke">Auf Deutsch spielt man Fußball und Klavier – auf Chinesisch „tritt“ man den Ball (踢) und „zupft“ das Klavier (弹).</div>` },
+  ],
+  karten: ZH_KARTEN([
+    W('游泳', 'yóuyǒng', 'schwimmen'), W('跳舞', 'tiàowǔ', 'tanzen'), W('唱歌', 'chànggē', 'singen'), W('画画', 'huà huà', 'malen|zeichnen'),
+    W('踢足球', 'tī zúqiú', 'Fußball spielen|Fußball'), W('弹钢琴', 'tán gāngqín', 'Klavier spielen|Klavier'), W('玩游戏', 'wán yóuxì', 'Computerspiele spielen|zocken|gamen|Videospiele spielen'),
+    W('看书', 'kàn shū', 'lesen|Bücher lesen'), W('看电视', 'kàn diànshì', 'fernsehen|fernschauen'), W('做', 'zuò', 'machen|tun'), W('也', 'yě', 'auch'),
+  ]),
+  fragen: [
+    { q: 'Bau den Satz: <b>„Ich tanze gern.“</b>', order: ['我 wǒ', '喜欢 xǐhuan', '跳舞 tiàowǔ'] },
+    { q: 'Bau den Satz: <b>„Was machst du gern?“</b>', order: ['你 nǐ', '喜欢 xǐhuan', '做 zuò', '什么 shénme'] },
+    { q: 'Bau den Satz: <b>„Ich schwimme auch gern.“</b>', order: ['我 wǒ', '也 yě', '喜欢 xǐhuan', '游泳 yóuyǒng'], erk: '也 steht vor dem Verb.' },
+    { q: `Was heißt ${ZH('我也喜欢唱歌。')}<br><small>wǒ yě xǐhuan chànggē</small>`, c: ['Ich singe auch gern.', 'Ich singe nicht gern.', 'Ich tanze auch gern.', 'Singst du gern?'], a: 'Ich singe auch gern.' },
+    { q: `${ZH('看')} kàn heißt „schauen“. ${ZH('看书')} = ein Buch anschauen = …`, c: ['lesen', 'schreiben', 'malen', 'singen'], a: 'lesen' },
+    { hoer: '我喜欢踢足球。', py: 'wǒ xǐhuan tī zúqiú', q: '🎧 Hör zu! Was bedeutet das?', c: ['Ich spiele gern Fußball.', 'Ich spiele gern Klavier.', 'Ich schwimme gern.', 'Ich sehe gern fern.'], a: 'Ich spiele gern Fußball.' },
+    { hoer: '游泳', py: 'yóuyǒng', q: '🎧 Hör zu! Was bedeutet das?', c: ['schwimmen', 'tanzen', 'singen', 'malen'], a: 'schwimmen' },
+    { q: 'Ordne zu.', pairs: [['唱歌', 'singen'], ['跳舞', 'tanzen'], ['画画', 'malen'], ['看电视', 'fernsehen']] },
+  ],
+});
+
+thema('chinesisch', {
+  id: 'zh-einkaufen', title: 'Einkaufen', icon: '🛍️', gruppe: G4, desc: 'Wie viel kostet das? Zu teuer! – einkaufen auf Chinesisch.',
+  lern: [
+    { h: 'Wie viel kostet das?', html: `<p>${ZH('多少钱？')} duōshao qián? = Wie viel kostet das? (wie viel · Geld)</p><p>${ZH('这个多少钱？')} zhège duōshao qián? = Wie viel kostet das hier?</p><p>In China zahlt man mit <b>Yuan</b>. Beim Reden sagt man ${ZH('块')} kuài: ${ZH('五块')} = 5 Yuan.</p><p>${ZH('商店')} shāngdiàn = Geschäft, Laden</p>` },
+    { h: 'Teuer oder billig?', html: `<p>${ZH('贵')} guì = teuer · ${ZH('便宜')} piányi = billig · ${ZH('太贵了！')} tài guì le = Zu teuer!<br>太 tài = zu (viel), 了 le kommt ans Ende: 太便宜了 = zu billig.</p><p>${ZH('这个')} zhège = das hier · ${ZH('那个')} nàge = das dort<br>${ZH('我要这个。')} = Ich möchte das hier.</p><div class="merke">买 mǎi = kaufen · 卖 mài = verkaufen – nur der Ton ist anders!</div>` },
+  ],
+  karten: ZH_KARTEN([
+    W('钱', 'qián', 'Geld'), W('多少', 'duōshao', 'wie viel|wie viele'), W('块', 'kuài', 'Yuan|Kuai'), W('买', 'mǎi', 'kaufen'), W('贵', 'guì', 'teuer'),
+    W('便宜', 'piányi', 'billig|günstig'), W('这个', 'zhège', 'das hier|dieser|diese|dieses'), W('那个', 'nàge', 'das dort|der da|die da|das da|jener'), W('商店', 'shāngdiàn', 'Geschäft|Laden|Shop'),
+  ]),
+  fragen: [
+    { q: 'Bau den Satz: <b>„Wie viel kostet das hier?“</b>', order: ['这个 zhège', '多少 duōshao', '钱 qián'] },
+    { q: 'Bau den Satz: <b>„Zu teuer!“</b>', order: ['太 tài', '贵 guì', '了 le'] },
+    { q: `Was heißt ${ZH('五块')} wǔ kuài?`, c: ['5 Yuan', '5 Euro', '50 Yuan', '500 Yuan'], a: '5 Yuan' },
+    { q: `${ZH('买')} mǎi heißt kaufen. Was heißt ${ZH('卖')} mài?`, c: ['verkaufen', 'kaufen', 'teuer', 'Geld'], a: 'verkaufen', erk: 'Nur der Ton ist anders: mǎi kaufen, mài verkaufen.' },
+    { q: 'Du möchtest das T-Shirt <b>dort drüben</b>. Was sagst du?', c: ['我要那个。 wǒ yào nàge', '我要这个。 wǒ yào zhège', '太便宜了。 tài piányi le', '我没有钱。 wǒ méiyǒu qián'], a: '我要那个。 wǒ yào nàge' },
+    { q: 'In China bezahlt man mit Yuan.', tf: true, erk: 'Die Währung heißt Renminbi, die Einheit Yuan – beim Reden sagt man 块 kuài.' },
+    { hoer: '多少钱？', py: 'duōshao qián', q: '🎧 Hör zu! Was bedeutet das?', c: ['Wie viel kostet das?', 'Zu teuer!', 'Ich möchte das.', 'Wo ist das Geschäft?'], a: 'Wie viel kostet das?' },
+    { hoer: '便宜', py: 'piányi', q: '🎧 Hör zu! Was bedeutet das?', c: ['billig', 'teuer', 'Geld', 'kaufen'], a: 'billig' },
+    { q: 'Ordne zu.', pairs: [['钱', 'Geld'], ['贵', 'teuer'], ['便宜', 'billig'], ['买', 'kaufen']] },
+  ],
+});
+
+thema('chinesisch', {
+  id: 'zh-orte', title: 'Wo ist …?', icon: '📍', gruppe: G4, desc: 'Wo bist du? Ich gehe in die Schule – Orte und Wege.',
+  lern: [
+    { h: 'Wo?', html: `<p>${ZH('在')} zài = (an einem Ort) sein · ${ZH('哪儿')} nǎr = wo?</p><p>${ZH('你在哪儿？')} nǐ zài nǎr? = Wo bist du?<br>${ZH('我在家。')} wǒ zài jiā = Ich bin zu Hause.</p><p>${ZH('这儿')} zhèr = hier · ${ZH('那儿')} nàr = dort</p><div class="merke">哪儿 nǎr (wo?) und 那儿 nàr (dort) sehen fast gleich aus – das Fragewort hat links einen Mund 口: 哪.</div><div class="merke">Bei Orten sagt man 在, nicht 是: 我在家 (nicht 我是家).</div>` },
+    { h: 'Wohin?', html: `<p>${ZH('去')} qù = gehen, fahren (wohin)</p><p>${ZH('我去学校。')} = Ich gehe in die Schule. · ${ZH('我去超市。')} = Ich gehe in den Supermarkt.</p><p>${ZH('公园')} gōngyuán Park · ${ZH('超市')} chāoshì Supermarkt · ${ZH('医院')} yīyuàn Krankenhaus · ${ZH('厕所')} cèsuǒ Toilette</p><p>${ZH('厕所在哪儿？')} = Wo ist die Toilette? – ein sehr nützlicher Satz! 😄</p>` },
+  ],
+  karten: ZH_KARTEN([
+    W('在', 'zài', 'sein (an einem Ort)|in|an|sich befinden'), W('这儿', 'zhèr', 'hier'), W('那儿', 'nàr', 'dort|da'), W('去', 'qù', 'gehen|fahren|hingehen'),
+    W('家', 'jiā', 'Zuhause|zu Hause|Familie'), W('公园', 'gōngyuán', 'Park'), W('超市', 'chāoshì', 'Supermarkt'), W('医院', 'yīyuàn', 'Krankenhaus|Spital'), W('厕所', 'cèsuǒ', 'Toilette|Klo|WC'),
+  ]),
+  fragen: [
+    { q: 'Bau den Satz: <b>„Wo bist du?“</b>', order: ['你 nǐ', '在 zài', '哪儿 nǎr'], erk: 'Das Fragewort steht dort, wo die Antwort hinkommt: 我在家.' },
+    { q: 'Bau den Satz: <b>„Ich gehe in die Schule.“</b>', order: ['我 wǒ', '去 qù', '学校 xuéxiào'] },
+    { q: 'Bau den Satz: <b>„Ich bin zu Hause.“</b>', order: ['我 wǒ', '在 zài', '家 jiā'] },
+    { q: 'Welches Wort heißt <b>„wo?“</b>', c: ['哪儿 nǎr', '那儿 nàr'], a: '哪儿 nǎr', tipp: 'Das Fragewort hat links einen Mund 口.' },
+    { q: `Was heißt ${ZH('厕所在哪儿？')}<br><small>cèsuǒ zài nǎr</small>`, c: ['Wo ist die Toilette?', 'Wo ist der Park?', 'Ich gehe aufs Klo.', 'Wo bist du?'], a: 'Wo ist die Toilette?' },
+    { q: `${ZH('我 ___ 超市。')} <small>(Ich <b>gehe</b> in den Supermarkt.)</small>`, gap: ['去|qù'], tipp: 'gehen = q…' },
+    { hoer: '我在学校。', py: 'wǒ zài xuéxiào', q: '🎧 Hör zu! Was bedeutet das?', c: ['Ich bin in der Schule.', 'Ich gehe nach Hause.', 'Wo ist die Schule?', 'Ich bin zu Hause.'], a: 'Ich bin in der Schule.' },
+    { hoer: '公园', py: 'gōngyuán', q: '🎧 Hör zu! Was ist das?', c: ['Park', 'Supermarkt', 'Krankenhaus', 'Toilette'], a: 'Park' },
+    { q: 'Ordne zu.', pairs: [['公园', 'Park'], ['超市', 'Supermarkt'], ['医院', 'Krankenhaus'], ['厕所', 'Toilette']] },
+  ],
+});
 </script>
 <script>
 /* ===== Tests & Schularbeiten aus dem Stoff =====
@@ -1285,7 +1411,7 @@ test({ id: 'bio-test-pflanzen', fach: 'biologie', name: 'Bio-Test Pflanzen', dat
 <script>
 /* ===== Fit mit Fuxi – App-Logik (Konzept wie „Mathe mit Euli“, für alle Fächer) ===== */
 const KEY = 'fuxi.v1';
-const APP_VER = '29.11.2026 10:27';
+const APP_VER = '29.11.2026 22:24';
 const AVATARS = ['🦊', '🐱', '🐼', '🦄', '🐰', '🐯', '🐸', '🐨', '🦋', '🐬', '🌸', '⭐'];
 const TITLES = ['Wissens-Entdeckerin', 'Lern-Lehrling', 'Fakten-Sammlerin', 'Wissens-Detektivin', 'Lern-Forscherin', 'Test-Heldin', 'Wissens-Genie', 'Lern-Profi', 'Wissens-Meisterin', 'Fuxi-Legende'];
 const PRAISE = ['Super gemacht! 🌟', 'Richtig! Du bist spitze! 🎉', 'Genau so! 💪', 'Perfekt! ✨', 'Klasse, das sitzt! 🙌', 'Wow, richtig! 🚀', 'Bravo! 🦊', 'Schlau wie ein Fuchs! 🧠'];
@@ -1505,6 +1631,10 @@ const masteryOf = id => { const t = THEMA[id]; if (!t || !t.qs.length) return 0;
 const starsOf = id => { const m = masteryOf(id); return m >= 90 ? 3 : m >= 55 ? 2 : m >= 20 ? 1 : 0; };
 const starsHTML = n => `<span class="stars">${[0, 1, 2].map(i => i < n ? '★' : '<span class="off">★</span>').join('')}</span>`;
 const fachThemen = fid => THEMEN.filter(t => t.fach === fid);
+// Kurs-Fächer (Chinesisch von null): Themen der Reihe nach – das nächste geht auf, wenn das vorige ⭐ hat
+const kursOffen = id => { const t = THEMA[id]; if (!FACH[t.fach].kurs) return true; const l = fachThemen(t.fach), i = l.indexOf(t); return i <= 0 || starsOf(l[i - 1].id) >= 1; };
+const offeneThemen = fid => fachThemen(fid).filter(t => kursOffen(t.id));
+const kursJetzt = fid => { const l = offeneThemen(fid); return l.find(t => starsOf(t.id) < 1) || l.find(t => starsOf(t.id) < 3) || l[l.length - 1]; };
 const fachMastery = fid => { const l = fachThemen(fid); return l.length ? Math.round(l.reduce((a, t) => a + masteryOf(t.id), 0) / l.length) : 0; };
 const dayRec = () => S.days[today()] || (S.days[today()] = { n: 0, ok: 0, ok1: 0, sec: 0, goal: false });
 function streak() { const d = new Date(), has = x => (S.days[dkey(x)]?.n || 0) > 0; let n = 0; if (!has(d)) d.setDate(d.getDate() - 1); while (has(d)) { n++; d.setDate(d.getDate() - 1); } return n; }
@@ -1838,11 +1968,22 @@ function buildDaily() {
   // Tests in den nächsten 14 Tagen haben Vorrang, dann „aktuell in der Schule“, dann alles schon Geübte
   const soon = upcoming().filter(t => t.days <= 14), testIds = [...new Set(soon.flatMap(t => t.ids))];
   const akt = THEMEN.filter(t => t.aktuell || (S.settings.akt || []).includes(t.id)).map(t => t.id), seen = THEMEN.filter(t => tp(t.id).seen > 0).map(t => t.id);
-  let ids = testIds.length ? testIds : akt.length ? [...new Set([...akt, ...seen])] : seen.length ? seen : THEMEN.map(t => t.id);
+  let ids = testIds.length ? testIds : akt.length ? [...new Set([...akt, ...seen])] : seen.length ? seen : THEMEN.filter(t => kursOffen(t.id)).map(t => t.id);
   const used = new Set(list.map(x => x.qid));
   pickQs(qsOfThemen(ids).filter(q => !used.has(q)), goal - list.length).forEach(qid => list.push({ qid }));
-  if (list.length < goal) pickQs(qsOfThemen(THEMEN.map(t => t.id)).filter(q => !list.some(x => x.qid === q)), goal - list.length).forEach(qid => list.push({ qid }));
+  if (list.length < goal) pickQs(qsOfThemen(THEMEN.filter(t => kursOffen(t.id) && (!FACH[t.fach].kurs || tp(t.id).seen > 0)).map(t => t.id)).filter(q => !list.some(x => x.qid === q)), goal - list.length).forEach(qid => list.push({ qid }));
   return spreadThemen(shuffle(list));
+}
+
+function kursCard(fid) {
+  const f = FACH[fid], all = fachThemen(fid), open = offeneThemen(fid), cur = kursJetzt(fid), i = all.indexOf(cur), nxt = all[i + 1];
+  const fertig = all.every(t => starsOf(t.id) >= 1), s = tp(cur.id), m = masteryOf(cur.id), need = Math.max(0, 20 - m);
+  const btn = !s.lesson && cur.lern.length ? `<button class="btn go big" onclick="go('lesson','${cur.id}')">▶ Los: Lernzettel „${esc(cur.title)}“</button>` : `<button class="btn go big" onclick="startTopic('${cur.id}')">▶ Weiter lernen: ${cur.icon} ${esc(cur.title)}</button>`;
+  return `<div class="card kurs-card" style="margin-bottom:18px"><div class="say" style="margin:0">${fuxi(fertig ? 'cheer' : 'happy', 70)}<div class="bubble">${fertig
+    ? `<b>Wow, du hast alle ${all.length} Themen geschafft!</b> 🎉 Übe weiter, bis überall ⭐⭐⭐ leuchten – neue Einheiten kommen bald.`
+    : `<b>Dein Chinesisch-Kurs</b> · Thema ${i + 1} von ${all.length}<br>${!s.lesson && cur.lern.length ? 'Lies zuerst den Lernzettel, dann üben wir zusammen.' : nxt && starsOf(cur.id) < 1 ? `Noch <b>${need} %</b> bei „${esc(cur.title)}“, dann geht <b>${nxt.icon} ${esc(nxt.title)}</b> auf. 🔓` : 'Üb weiter – jede Runde bringt dich näher an ⭐⭐⭐.'}`}</div></div>
+    <div class="mbar" style="height:12px;margin:12px 0"><i style="width:${Math.round(open.filter(t => starsOf(t.id) >= 1).length / all.length * 100)}%"></i></div>
+    <div class="row" style="justify-content:center">${btn}</div></div>`;
 }
 
 /* ---------- Ansichten ---------- */
@@ -1902,7 +2043,9 @@ const VIEWS = {
   },
 
   fach(fid) {
-    const f = FACH[fid], list = fachThemen(fid), tests = upcoming().filter(t => t.fach === fid);
+    const f = FACH[fid], list = fachThemen(fid);
+    if (f.kurs) { const n = offeneThemen(fid).length, k = (S.kursOffen ||= {}); if (k[fid] && n > k[fid]) { setTimeout(() => { toast(`🔓 Neues Thema freigeschaltet: <b>${offeneThemen(fid)[n - 1].title}</b>`, 4000); confetti(80); }, 300); } if (k[fid] !== n) { k[fid] = n; save(); } }
+    const tests = upcoming().filter(t => t.fach === fid);
     const zig = [0, 56, 84, 56, 0, -56, -84, -56];
     const groups = [...new Set(list.map(t => t.gruppe))];
     const testCard = t => {
@@ -1921,14 +2064,17 @@ const VIEWS = {
     app().innerHTML = `<button class="btn ghost" onclick="go('home')">← Start</button>
       <div class="fach-head" style="${fstyle(f)}"><div class="fi">${f.icon}</div><div style="flex:1"><h1>${f.name}</h1><div style="font-weight:800;opacity:.92">${list.length ? `${list.length} ${list.length === 1 ? 'Thema' : 'Themen'} · ${fachMastery(fid)} % gelernt` : 'noch kein Stoff'}</div></div></div>
       ${tests.map(testCard).join('')}
+      ${f.kurs && list.length ? kursCard(fid) : ''}
       ${list.length ? `<div class="row" style="margin-bottom:8px"><button class="btn go big" onclick="startFach('${fid}')">✏️ ${f.name} üben (10 Fragen)</button><button class="btn big" onclick="startCards(null,'${fid}')">🃏 Lernkarten</button><button class="btn ghost" onclick="startProbe(null,'${fid}')">📝 Probe-Test</button></div>`
         : `<div class="say" style="margin-top:20px">${fuxi('comfort', 80)}<div class="bubble">Für ${f.name} habe ich noch keinen Lernstoff. Sobald der Stoff für den nächsten Test da ist, kannst du hier üben! 📚</div></div>`}
       ${groups.map((g, gi) => `<div class="unit" style="background:${f.c}"><div class="uic">${f.icon}</div><div><div class="ul">${f.name}</div><h2>${g || 'Themen'}</h2></div></div>
         <div class="path" style="--uc:${f.c};--ud:${f.d}">${list.filter(t => t.gruppe === g).map((t, i) => {
           const s = tp(t.id), st = starsOf(t.id), m = masteryOf(t.id), state = st === 3 ? 'gold' : (s.seen || s.lesson) ? '' : 'fresh', R = 46, C = 2 * Math.PI * R;
           const flag = tests.some(x => x.ids.includes(t.id)) ? '📝' : t.aktuell ? '🏫' : '';
+          if (!kursOffen(t.id)) return `<button class="node locked" style="transform:translateX(${zig[i % zig.length]}px)" onclick="toast('🔒 Hol dir zuerst ⭐ beim Thema davor!')" aria-label="${esc(t.title)} (gesperrt)">
+            <div class="disc">🔒</div><div class="nt">${t.title}</div><div class="nm">${starsHTML(0)}</div></button>`;
           return `<button class="node" style="transform:translateX(${zig[i % zig.length]}px)" onclick="go('topic','${t.id}')" aria-label="${esc(t.title)}">
-            <div class="disc ${state}">${t.icon}${state === '' ? `<svg class="pring" viewBox="0 0 102 102"><circle cx="51" cy="51" r="${R}" fill="none" stroke="#f1e5da" stroke-width="6"/><circle cx="51" cy="51" r="${R}" fill="none" stroke="${f.c}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${C * m / 100} ${C}" transform="rotate(-90 51 51)"/></svg>` : ''}${flag ? `<span class="flag">${flag}</span>` : ''}</div>
+            <div class="disc ${state}${f.kurs && t === kursJetzt(fid) ? ' now' : ''}">${t.icon}${state === '' ? `<svg class="pring" viewBox="0 0 102 102"><circle cx="51" cy="51" r="${R}" fill="none" stroke="#f1e5da" stroke-width="6"/><circle cx="51" cy="51" r="${R}" fill="none" stroke="${f.c}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${C * m / 100} ${C}" transform="rotate(-90 51 51)"/></svg>` : ''}${flag ? `<span class="flag">${flag}</span>` : ''}</div>
             <div class="nt">${t.title}</div><div class="nm">${starsHTML(st)}</div></button>`;
         }).join('')}</div>`).join('')}`;
   },
@@ -2127,11 +2273,11 @@ const VIEWS = {
 const sessGo = (list, o = {}) => list.length ? go('practice', Object.assign({ list, i: 0, res: [] }, o)) : toast('Hier gibt es noch keine Fragen.');
 function startDaily() { sessGo(buildDaily(), { mode: 'daily' }); }
 function startTopic(id) { sessGo(pickQs(THEMA[id].qs, Math.min(8, THEMA[id].qs.length)).map(qid => ({ qid }))); }
-function startFach(fid) { sessGo(spreadThemen(pickQs(qsOfThemen(fachThemen(fid).map(t => t.id)), 10).map(qid => ({ qid })))); }
+function startFach(fid) { sessGo(spreadThemen(pickQs(qsOfThemen(offeneThemen(fid).map(t => t.id)), 10).map(qid => ({ qid })))); }
 const findTest = id => upcoming().find(t => t.id === id);
 function startTestPrep(id, n = 10) { const t = findTest(id); sessGo(spreadThemen(pickQs(qsOfThemen(t.ids), n).map(qid => ({ qid }))), { title: '📝 Training für: ' + t.name }); }
 function startProbe(id, fid) {
-  const t = id && findTest(id), ids = t ? t.ids : fachThemen(fid).map(x => x.id), all = qsOfThemen(ids);
+  const t = id && findTest(id), ids = t ? t.ids : offeneThemen(fid).map(x => x.id), all = qsOfThemen(ids);
   // gleichmäßig über alle Themen des Tests verteilt
   const per = {}; all.forEach(q => (per[FRAGE[q].thema] ||= []).push(q));
   const lists = Object.values(per).map(shuffle), list = []; let k = 0;
@@ -2139,7 +2285,7 @@ function startProbe(id, fid) {
   sessGo(shuffle(list).map(qid => ({ qid })), { mode: 'test', test: true, title: '📝 Probe-Test' + (t ? ': ' + t.name : ' ' + FACH[fid].name) });
 }
 function startCards(testId, fid, themaId) {
-  const ids = themaId ? [themaId] : testId ? findTest(testId).ids : fachThemen(fid).map(t => t.id);
+  const ids = themaId ? [themaId] : testId ? findTest(testId).ids : offeneThemen(fid).map(t => t.id);
   const list = pickQs(qsOfThemen(ids).filter(q => FRAGE[q].kind !== 'order' && FRAGE[q].kind !== 'match'), 15);
   if (!list.length) return toast('Hier gibt es noch keine Karten.');
   go('cards', { list, i: 0, again: [] });
