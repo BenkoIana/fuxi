@@ -678,37 +678,102 @@ thema('englisch', {
 });
 </script>
 <script>
-/* ===== Geografie ===== */
+/* ===== Geografie – A Energie und Ressourcen (Heft 8.10. + 12.11.2026, Buch S. 10, Arbeitsblatt Speicherkraftwerk; Fotos vom 30.11.2026) ===== */
+const G_ENERGIE = '⚡ Energie und Ressourcen';
+
 thema('geografie', {
-  id: 'geo-bundeslaender', title: 'Österreichs Bundesländer', icon: '🇦🇹', gruppe: '🧪 Zum Ausprobieren', desc: 'Probe-Stoff – 9 Bundesländer und ihre Landeshauptstädte.',
+  id: 'geo-energie', title: 'Energie & Energieträger', icon: '🔋', gruppe: G_ENERGIE, aktuell: true, src: 'Heft',
+  desc: 'Wofür wir Energie brauchen, was Energieträger sind und welche erneuerbar sind.',
   lern: [
-    { h: '9 Bundesländer', html: `<p>Österreich hat <b>9 Bundesländer</b>. Die Bundeshauptstadt ist <b>Wien</b> – Wien ist gleichzeitig ein Bundesland.</p><p>Das <b>größte</b> Bundesland ist <b>Niederösterreich</b>, das <b>kleinste</b> ist <b>Wien</b>. Ganz im Westen liegt <b>Vorarlberg</b>, ganz im Osten das <b>Burgenland</b>.</p><div class="merke">Landeshauptstädte: Wien · St. Pölten · Eisenstadt · Graz · Linz · Salzburg · Klagenfurt · Innsbruck · Bregenz</div><div class="oops">Die Hauptstadt von Niederösterreich ist <b>St. Pölten</b>, nicht Wien!</div>` },
+    { h: 'Wo brauche ich Energie?', html: `<p>Jeden Tag verbrauchen wir Energie: <b>Handy, Licht, Laptop, Herd, Wasserkocher, Heizung</b>, elektrische Zahnbürste, warmes Wasser beim Waschbecken …</p><p>Die Menschen brauchen Energie. Manche <b>Rohstoffe</b> werden als <b>Energieträger</b> bezeichnet. Wir nutzen sie,</p><p>1. um <b>Strom</b> zu erzeugen,<br>2. um <b>Wärme</b> zu erzeugen,<br>3. um uns <b>fortzubewegen</b> (Auto, Bus, Flugzeug).</p><div class="merke">Energieträger → Strom · Wärme · Fortbewegung</div>` },
+    { h: 'Erneuerbar oder nicht?', html: `<p><b>Erneuerbare</b> Energieträger gehen nie aus – sie kommen immer wieder nach: <b>Wasserkraft, Sonnenenergie</b> (Photovoltaik), <b>Windenergie, Biomasse</b> (z. B. Holz).</p><p><b>Nicht erneuerbare</b> Energieträger sind irgendwann verbraucht. Sie sind in Millionen Jahren in der Erde entstanden: <b>Erdöl, Erdgas, Kohle</b>.</p><div class="merke">Erdöl ist ein <b>nicht</b> erneuerbarer Energieträger.</div>` },
+    { h: 'Strommix in Österreich 2025', html: `<p>So wird in Österreich Strom erzeugt (Heft):</p><table class="tbl"><tr><td><b>51 %</b></td><td>💧 Wasserkraft</td></tr><tr><td><b>13 %</b></td><td>☀️ Photovoltaik (Sonnenenergie)</td></tr><tr><td><b>12 %</b></td><td>💨 Windenergie</td></tr><tr><td><b>7 %</b></td><td>🌳 Biomasse</td></tr><tr><td><b>82 %</b></td><td>✅ erneuerbare Energieträger (gerundet)</td></tr><tr><td><b>18 %</b></td><td>🏭 nicht erneuerbare Energieträger</td></tr></table><div class="merke">Mehr als die Hälfte unseres Stroms kommt aus Wasserkraft!</div>` },
   ],
-  karten: {
-    f: 'Wie heißt die Landeshauptstadt des Bundeslandes {0}?', r: '{1} ist die Landeshauptstadt welches Bundeslandes?',
-    list: [['Niederösterreich', 'St. Pölten|Sankt Pölten|St Pölten'], ['Burgenland', 'Eisenstadt'], ['Steiermark', 'Graz'], ['Oberösterreich', 'Linz'], ['Salzburg', 'Salzburg'], ['Kärnten', 'Klagenfurt|Klagenfurt am Wörthersee'], ['Tirol', 'Innsbruck'], ['Vorarlberg', 'Bregenz']],
-  },
   fragen: [
-    { q: 'Wie viele Bundesländer hat Österreich?', a: ['9', 'neun'], c: ['7', '8', '10'] },
-    { q: 'Welches ist das größte Bundesland?', a: 'Niederösterreich', c: ['Tirol', 'Steiermark', 'Oberösterreich'] },
-    { q: 'Welches Bundesland liegt ganz im Westen?', a: 'Vorarlberg', c: ['Tirol', 'Salzburg', 'Burgenland'] },
-    { q: 'Kreuze alle Bundesländer an, die an Deutschland grenzen.', m: ['Vorarlberg', 'Tirol', 'Salzburg', 'Oberösterreich', 'Kärnten', 'Burgenland'], a: ['Vorarlberg', 'Tirol', 'Salzburg', 'Oberösterreich'] },
-    { q: 'Wien ist gleichzeitig Bundeshauptstadt und Bundesland.', tf: true },
+    { q: 'Wofür nutzen wir Energieträger? Kreuze die drei Punkte aus dem Heft an.', m: ['um Strom zu erzeugen', 'um Wärme zu erzeugen', 'um uns fortzubewegen', 'um Wasser sauber zu machen', 'um Pflanzen wachsen zu lassen'], a: ['um Strom zu erzeugen', 'um Wärme zu erzeugen', 'um uns fortzubewegen'] },
+    { q: 'Manche Rohstoffe, aus denen wir Energie gewinnen, nennt man ___.', gap: ['Energieträger|Energieträgern|Energiequellen|Primärenergieträger'] },
+    { q: 'Kreuze alle <b>erneuerbaren</b> Energieträger an.', m: ['Wasserkraft', 'Sonnenenergie', 'Windenergie', 'Biomasse', 'Erdöl', 'Erdgas', 'Kohle'], a: ['Wasserkraft', 'Sonnenenergie', 'Windenergie', 'Biomasse'] },
+    { q: 'Ordne zu: erneuerbar oder nicht erneuerbar?', pairs: [['Erdöl', 'nicht erneuerbar'], ['Wind', 'erneuerbar'], ['Kohle', 'nicht erneuerbar'], ['Sonne', 'erneuerbar'], ['Erdgas', 'nicht erneuerbar'], ['Biomasse', 'erneuerbar']] },
+    { q: 'Erdöl ist ein erneuerbarer Energieträger.', tf: false, erk: 'Erdöl ist <b>nicht</b> erneuerbar – wenn es verbraucht ist, ist es weg.' },
+    { q: 'Was heißt <b>erneuerbar</b>?', c: ['Es kommt immer wieder nach und geht nicht aus', 'Es ist besonders billig', 'Man kann es nur einmal verwenden', 'Es kommt aus dem Ausland'], a: 'Es kommt immer wieder nach und geht nicht aus' },
+    { q: 'Mit Solarzellen wird aus Sonnenlicht Strom gemacht. Wie heißt das Fachwort dafür?', a: ['Photovoltaik', 'Fotovoltaik', 'PV', 'Photovoltaikanlage', 'Photovoltaik (Sonnenenergie)'], falsch: { 'Sonnenenergie': 'Stimmt, das ist Sonnenenergie. Gesucht ist das Fachwort aus dem Heft: Photo…', 'Solarenergie': 'Gut! Gesucht ist das Fachwort aus dem Heft: Photo…', 'Solarstrom': 'Gut! Gesucht ist das Fachwort aus dem Heft: Photo…' }, c: ['Biomasse', 'Wasserkraft', 'Windenergie'] },
+    { q: 'Woher kommt in Österreich der <b>meiste</b> Strom?', a: ['Wasserkraft', 'Wasser', 'Wasserkraftwerke', 'Wasserkraftwerk', 'Wasserenergie'], c: ['Windenergie', 'Photovoltaik', 'Erdöl'] },
+    { q: 'Wie viel Prozent des Stroms kommt in Österreich (2025) aus <b>Wasserkraft</b>?', c: ['51 %', '13 %', '82 %', '7 %'], a: '51 %', tipp: 'Etwas mehr als die Hälfte.' },
+    { q: 'Wie viel Prozent des Stroms kommt in Österreich (2025) aus <b>erneuerbaren</b> Energieträgern?', c: ['82 %', '51 %', '18 %', '100 %'], a: '82 %' },
+    { q: 'Ordne zu: Strommix Österreich 2025', pairs: [['Wasserkraft', '51 %'], ['Photovoltaik', '13 %'], ['Windenergie', '12 %'], ['Biomasse', '7 %']] },
+    { q: 'Strommix Österreich 2025 (Heft): Ordne die erneuerbaren Energieträger – der <b>größte</b> Anteil zuerst.', order: ['Wasserkraft', 'Photovoltaik', 'Windenergie', 'Biomasse'] },
+    { q: 'Strommix 2025 (Heft): Mehr als die Hälfte des österreichischen Stroms kommt aus Wasserkraft.', tf: true },
+    { q: 'Wie viel Prozent des Stroms kommen in Österreich (2025, laut Heft) aus <b>nicht erneuerbaren</b> Energieträgern?', c: ['18 %', '82 %', '51 %', '2 %'], a: '18 %', erk: '100 % − 82 % = 18 %.' },
   ],
 });
+
 thema('geografie', {
-  id: 'geo-kontinente', title: 'Kontinente & Ozeane', icon: '🗺️', gruppe: '🧪 Zum Ausprobieren', desc: 'Probe-Stoff – die Erde im Überblick.',
+  id: 'geo-speicherkraftwerk', title: 'Speicherkraftwerk', icon: '💧', gruppe: G_ENERGIE, aktuell: true, src: 'Arbeitsblatt',
+  desc: 'Wie ein Speicherkraftwerk in den Bergen aus Wasser Strom macht.',
   lern: [
-    { h: 'Die Erde im Überblick', html: `<p>Auf der Erde gibt es <b>7 Kontinente</b>: Asien, Afrika, Nordamerika, Südamerika, Antarktika, Europa, Australien (mit Ozeanien).</p><p>Der <b>größte</b> Kontinent ist <b>Asien</b>, der kleinste ist <b>Australien</b>.</p><p>Die großen Ozeane: <b>Pazifik</b> (Pazifischer Ozean, der größte), <b>Atlantik</b> und <b>Indischer Ozean</b>.</p><div class="merke">Etwa 70 % der Erdoberfläche sind von Wasser bedeckt.</div>` },
+    { h: 'So funktioniert ein Speicherkraftwerk', html: `<p>Bei <b>Speicherkraftwerken</b> wird das <b>Schmelzwasser</b> der Gletscher im Gebirge und das Wasser von <b>Gebirgsbächen</b> genutzt.</p><p>Das Wasser wird in einem <b>Stausee</b> (Speichersee) gespeichert.</p><p>Durch <b>Druckrohrleitungen</b> wird das Wasser in das tiefer liegende <b>Kraftwerk</b> (Maschinenhaus) geleitet.</p><p>Dort werden mit <b>Turbinen</b> die <b>Generatoren</b> gedreht. Sie wandeln die Drehung in <b>Strom</b> um.</p><p>Speicherkraftwerke werden in Betrieb genommen, wenn der <b>Stromverbrauch</b> besonders <b>hoch</b> ist.</p><div class="merke">Stausee → Druckrohrleitung → Turbine → Generator → Strom</div>` },
+    { h: 'Zwei Speicherseen', html: `<p>Im Bild auf dem Arbeitsblatt gibt es einen <b>oberen</b> und einen <b>unteren Speichersee</b>:</p><p>⬇️ <b>Bedarf an Strom</b> (viele brauchen Strom): Das Wasser fließt vom oberen See hinunter durch die Turbinen → Strom.</p><p>⬆️ <b>Überschuss an Strom</b> (zu viel Strom, z. B. in der Nacht): Mit dem Strom wird Wasser wieder in den oberen See <b>hinaufgepumpt</b>. So wird die Energie für später gespeichert.</p><p>Ein Speicherkraftwerk, das Wasser auch hinaufpumpen kann, heißt <b>Pumpspeicherkraftwerk</b>.</p><div class="oops">Nicht vertauschen: Durch die <b>Druckrohrleitungen</b> kommt das Wasser ins Kraftwerk. Dort strömt es durch die <b>Turbinen</b> und dreht sie. Die Turbinen drehen die <b>Generatoren</b>.</div>` },
   ],
   fragen: [
-    { q: 'Wie viele Kontinente gibt es?', a: ['7', 'sieben'], c: ['5', '6', '8'] },
-    { q: 'Welcher ist der größte Kontinent?', a: 'Asien', c: ['Afrika', 'Nordamerika', 'Europa'] },
-    { q: 'Welcher ist der größte Ozean?', a: ['Pazifik', 'Pazifischer Ozean', 'Stiller Ozean'], c: ['Atlantik', 'Indischer Ozean', 'Nordpolarmeer'] },
-    { q: 'Auf welchem Kontinent liegt Österreich?', a: 'Europa', c: ['Asien', 'Afrika', 'Australien'] },
-    { q: 'Ordne die Kontinente nach ihrer Größe – der größte zuerst.', order: ['Asien', 'Afrika', 'Europa', 'Australien'] },
-    { q: 'Mehr als die Hälfte der Erdoberfläche ist Land.', tf: false, erk: 'Rund 70 % sind Wasser – darum heißt die Erde auch „blauer Planet“.' },
-    { q: 'Ordne zu: Welcher Ozean liegt zwischen …', pairs: [['Europa/Afrika und Amerika', 'Atlantik'], ['Asien und Amerika', 'Pazifik'], ['Afrika und Australien', 'Indischer Ozean']] },
+    { q: 'Bei Speicherkraftwerken wird das ___ der Gletscher und das Wasser von ___ genutzt.', gap: ['Schmelzwasser|Gletscherwasser|geschmolzene Wasser', 'Gebirgsbächen|Gebirgsflüssen|Flüssen|Gebirgsbäche|Bächen|Gebirgsbach|Bergbächen'] },
+    { q: 'Kraftwerke, die Wasser in einem Stausee sammeln, heißen ___kraftwerke. (Überschrift des Arbeitsblatts)', gap: ['Speicher|Speicherkraftwerke|Pumpspeicher|Wasserspeicher'], falsch: { 'Stausee': 'Im Stausee wird das Wasser gespeichert. Danach heißt das Kraftwerk: Sp…', 'Stau': 'Das Wasser wird gespeichert. Danach heißt das Kraftwerk: Sp…', 'Wasser': 'Das stimmt allgemein. Gesucht ist die genaue Art aus der Überschrift: Sp…' } },
+    { q: 'Das Wasser wird in einem ___ gespeichert.', gap: ['Stausee|Speichersee|Speicher|Staubecken|Speicherbecken|See|oberen Speichersee|oberer Speichersee'], falsch: { 'Kraftwerk': 'Im Kraftwerk wird Strom gemacht. Gespeichert wird das Wasser im Stausee.' } },
+    { q: 'Das Wasser wird in das tiefer liegende ___ geleitet. Dort stehen die Turbinen.', gap: ['Kraftwerk|Maschinenhaus|Krafthaus|Wasserkraftwerk|Speicherkraftwerk|Kraftwerksgebäude|Turbinenhaus'], falsch: { 'Druckrohrleitungen': 'Durch die Druckrohrleitungen fließt es. Wohin kommt es am Ende?' } },
+    { q: 'Durch ___ wird das Wasser in das tiefer liegende Kraftwerk geleitet.', gap: ['Druckrohrleitungen|Druckrohrleitung|Druckrohre|Druckleitungen|Rohrleitungen|Rohre|Leitungen'], falsch: { 'Turbinen': 'Die Turbinen sind im Kraftwerk. Das Wasser kommt durch die Druckrohrleitungen.' } },
+    { q: 'Im Kraftwerk werden mit ___ die Generatoren gedreht.', gap: ['Turbinen|Turbine|Wasserturbinen|Hilfe von Turbinen|Hilfe der Turbinen'], falsch: { 'Stromverbrauch': 'Gedreht wird etwas Echtes: Das Wasser dreht die Turbinen, die Turbinen drehen die Generatoren.' } },
+    { q: 'Speicherkraftwerke werden in Betrieb genommen, wenn der ___ besonders hoch ist.', gap: ['Stromverbrauch|Strombedarf|Bedarf an Strom|Verbrauch|Bedarf|Energieverbrauch|Energiebedarf|Verbrauch von Strom|Stromverbrauch der Menschen'], falsch: { 'Stausee': 'Es geht darum, wann viel Strom gebraucht wird → Stromverbrauch.' } },
+    { q: 'Was machen die <b>Generatoren</b>?', c: ['Sie wandeln die Drehung in Strom um', 'Sie bauen die Staumauer', 'Sie speichern das Wasser', 'Sie schmelzen das Eis der Gletscher'], a: 'Sie wandeln die Drehung in Strom um' },
+    { q: 'Bring den Weg des Wassers in die richtige Reihenfolge.', order: ['Schmelzwasser und Gebirgsbäche', 'Stausee', 'Druckrohrleitungen', 'Turbinen im Kraftwerk', 'Generatoren machen Strom'] },
+    { q: 'Wann wird ein Speicherkraftwerk eingeschaltet?', c: ['wenn der Stromverbrauch besonders hoch ist', 'wenn der Stausee leer ist', 'nur im Sommer', 'wenn es regnet'], a: 'wenn der Stromverbrauch besonders hoch ist' },
+    { q: 'Es gibt <b>Überschuss an Strom</b>. Was passiert im Pumpspeicherkraftwerk?', c: ['Wasser wird in den oberen Speichersee hinaufgepumpt', 'Wasser fließt hinunter durch die Turbinen', 'Das Kraftwerk wird abgerissen', 'Der Strom wird weggeschüttet'], a: 'Wasser wird in den oberen Speichersee hinaufgepumpt', erk: 'So wird der überschüssige Strom „gespeichert“ – später fließt das Wasser wieder hinunter und macht Strom.' },
+    { q: 'Ordne zu.', pairs: [['Stausee', 'speichert das Wasser'], ['Druckrohrleitung', 'leitet das Wasser hinunter'], ['Turbine', 'wird vom Wasser gedreht'], ['Generator', 'wandelt die Drehung in Strom um']] },
+    { q: 'Ein Speicherkraftwerk nutzt einen erneuerbaren Energieträger.', tf: true, erk: 'Wasserkraft ist erneuerbar.' },
+  ],
+});
+
+thema('geografie', {
+  id: 'geo-erdoel', title: 'Erdöl – das „Schwarze Gold“', icon: '🛢️', gruppe: G_ENERGIE, aktuell: true, src: 'Heft 12.11. · Buch S. 10',
+  desc: 'Wofür man Erdöl braucht, wo es gefördert wird und was mit ihm passiert.',
+  lern: [
+    { h: 'Wofür braucht man Erdöl?', html: `<p>Erdöl ist ein wichtiger <b>Rohstoff</b>, der für die Herstellung vieler <b>Waren (= Produkte)</b> benötigt wird:</p><p>• <b>Treibstoffe</b>: Benzin, Diesel<br>• <b>Textilien</b> (Kleidung)<br>• <b>Kunststoffe</b> (Plastik)<br>• <b>Medikamente, Pflegeprodukte</b><br>• <b>Reinigungsmittel</b><br>• <b>Farben und Lacke</b></p><div class="merke">Erdöl = „Schwarzes Gold“, weil es so wertvoll und begehrt ist. Es ist <b>nicht erneuerbar</b>.</div>` },
+    { h: 'Wichtige Förderländer', html: `<p>„Fördern“ heißt: das Erdöl aus der Erde holen.</p><p>1. <b>USA</b><br>2. <b>Russland</b><br>3. <b>Saudi-Arabien</b><br>4. <b>Kanada</b><br>5. China, Brasilien, Irak</p><div class="merke">Das meiste Erdöl fördern die USA.</div>` },
+    { h: 'Wichtige Wörter', html: `<p><b>Pipeline</b> = eine <b>Rohrleitung</b>, durch die zum Beispiel Erdöl fließt.</p><p><b>Öltanker</b> = großes Schiff, das Erdöl transportiert.</p><p><b>Raffinerie</b> = Fabrik, in der das <b>Rohöl</b> gereinigt, in seine Bestandteile getrennt und zu <b>Benzin, Diesel</b> und anderen Produkten <b>verarbeitet</b> wird. In Österreich: Raffinerie <b>Schwechat</b>.</p><p><b>Ölteppich</b> = Wenn Erdöl in ein Gewässer gelangt, breitet sich auf der Wasseroberfläche ein Ölteppich aus – sehr gefährlich für Tiere und Pflanzen.</p>` },
+  ],
+  fragen: [
+    { q: 'Warum nennt man Erdöl das „Schwarze Gold“?', c: ['weil es so wertvoll und begehrt ist', 'weil man daraus Goldschmuck macht', 'weil es in Goldminen liegt', 'weil es golden glänzt'], a: 'weil es so wertvoll und begehrt ist' },
+    { q: 'Kreuze alle Produkte an, für die man Erdöl braucht (Heft).', m: ['Benzin und Diesel', 'Kunststoffe (Plastik)', 'Textilien', 'Medikamente', 'Reinigungsmittel', 'Farben und Lacke', 'Äpfel', 'Trinkwasser'], a: ['Benzin und Diesel', 'Kunststoffe (Plastik)', 'Textilien', 'Medikamente', 'Reinigungsmittel', 'Farben und Lacke'] },
+    { q: 'Erdöl braucht man auch für die Herstellung von Plastik. Wie sagt man dazu im Heft?', a: ['Kunststoffe', 'Kunststoff', 'Kunststoffe (Plastik)'], c: ['Textilien', 'Treibstoffe', 'Lacke'] },
+    { q: 'Benzin und Diesel nennt man ___.', gap: ['Treibstoffe|Treibstoff|Kraftstoffe|Kraftstoff|Sprit|flüssige Treibstoffe'] },
+    { q: 'Welches Land fördert das <b>meiste</b> Erdöl?', a: ['USA', 'die USA', 'Vereinigte Staaten', 'Amerika', 'Vereinigte Staaten von Amerika', 'US', 'United States', 'Nordamerika (USA)'], c: ['Russland', 'Saudi-Arabien', 'Österreich'] },
+    { q: 'Kreuze die wichtigen Erdöl-Förderländer aus dem Heft an.', m: ['USA', 'Russland', 'Saudi-Arabien', 'Kanada', 'Österreich', 'Schweiz', 'Island'], a: ['USA', 'Russland', 'Saudi-Arabien', 'Kanada'] },
+    { q: 'Was bedeutet <b>„Erdöl fördern“</b>?', c: ['Erdöl aus der Erde holen', 'Erdöl verkaufen', 'Erdöl verbrennen', 'Erdöl im Auto tanken'], a: 'Erdöl aus der Erde holen' },
+    { q: 'Eine Pipeline ist eine ___, durch die zum Beispiel Erdöl fließt.', gap: ['Rohrleitung|Leitung|Röhre|Rohr|Ölleitung|Röhrenleitung|lange Rohrleitung|Erdölleitung|Fernleitung'] },
+    { q: 'Wenn Erdöl in ein Gewässer gelangt, breitet sich auf der Wasseroberfläche ein ___ aus.', gap: ['Ölteppich|Ölfilm|Ölschicht|Erdölteppich|großer Ölteppich|Teppich aus Öl|Ölfleck'], falsch: { 'Ölboden': 'Das Öl schwimmt oben auf dem Wasser wie ein Teppich → Ölteppich.' } },
+    { q: 'Was passiert in einer <b>Raffinerie</b>?', c: ['Rohöl wird getrennt und zu Benzin, Diesel und anderen Produkten verarbeitet', 'Rohöl wird mit Sand und Wasser vermischt', 'Erdöl wird aus der Erde geholt', 'Erdöl wird in Tanker gefüllt'], a: 'Rohöl wird getrennt und zu Benzin, Diesel und anderen Produkten verarbeitet' },
+    { q: 'Wie heißt die Raffinerie in Österreich, in die das Erdöl auf dem Arbeitsblatt kommt?', a: ['Schwechat', 'Raffinerie Schwechat', 'OMV Raffinerie Schwechat', 'OMV Schwechat', 'nach Schwechat', 'Schwechat in Österreich'], c: ['Triest', 'Villach', 'Linz'] },
+    { q: 'Ordne zu.', pairs: [['Pipeline', 'Rohrleitung für Erdöl'], ['Öltanker', 'Schiff, das Erdöl transportiert'], ['Raffinerie', 'macht aus Rohöl Benzin und Diesel'], ['Ölteppich', 'Öl auf der Wasseroberfläche']] },
+    { q: 'Erdöl ist ein nicht erneuerbarer Energieträger.', tf: true },
+  ],
+});
+
+thema('geografie', {
+  id: 'geo-oelreise', title: 'Die Reise des Erdöls', icon: '🚢', gruppe: G_ENERGIE, aktuell: true, src: 'Buch S. 10',
+  desc: 'Mit dem Öltanker von Saudi-Arabien rund um Afrika bis nach Österreich.',
+  lern: [
+    { h: 'Von Saudi-Arabien bis zu Frau Hubers Auto', html: `<p><b>6. Juli:</b> Das Erdöl wird in <b>Saudi-Arabien</b> gefördert. Über eine <b>Pipeline</b> gelangt es zu einem Ölhafen am <b>Persischen Golf</b>.</p><p><b>18. Juli:</b> Der Öltanker ist im <b>Indischen Ozean</b> und fährt östlich von <b>Madagaskar</b> Richtung Süden.</p><p><b>24. Juli:</b> Der Tanker erreicht das <b>Kap der Guten Hoffnung</b>, laut Buch den südlichsten Punkt Afrikas (ganz genau ist das Kap Agulhas in der Nähe noch südlicher).</p><p><b>6. August:</b> Nach der Fahrt über den <b>Atlantischen Ozean</b> entlang der <b>Westküste Afrikas</b> erreicht er die <b>Straße von Gibraltar</b> und fährt ins <b>Mittelmeer</b>.</p><p><b>9. August:</b> Ankunft im Hafen von <b>Triest</b> in Italien.</p><p><b>12. August:</b> In einer <b>Pipeline</b> geht es weiter in die <b>Raffinerie Schwechat</b> in <b>Österreich</b>. Dort wird das Erdöl zu Benzin und Diesel verarbeitet.</p><p><b>20. August:</b> Ein <b>Tankwagen</b> bringt das Benzin zu einer Tankstelle in Wien.</p><p><b>22. August:</b> Das Benzin läuft in den Tank von Frau Hubers Auto. Lösung: Sie fährt <b>nach Villach</b>! 🚗</p><div class="merke">Saudi-Arabien → Persischer Golf → Indischer Ozean → Kap der Guten Hoffnung → Atlantik → Gibraltar → Mittelmeer → Triest → Schwechat → Wien</div>` },
+  ],
+  fragen: [
+    { q: 'Bring die Stationen des Öltankers in die richtige Reihenfolge.', order: ['Persischer Golf', 'Indischer Ozean', 'Kap der Guten Hoffnung', 'Atlantischer Ozean', 'Straße von Gibraltar', 'Mittelmeer', 'Triest'] },
+    { q: 'Bring den Weg des Erdöls in die richtige Reihenfolge.', order: ['Förderung in Saudi-Arabien', 'Öltanker', 'Hafen von Triest', 'Pipeline nach Schwechat', 'Raffinerie macht Benzin', 'Tankwagen zur Tankstelle'] },
+    { q: 'In welchem Land wird das Erdöl auf dem Arbeitsblatt gefördert?', a: ['Saudi-Arabien', 'Saudi Arabien', 'Saudiarabien', 'Königreich Saudi-Arabien'], c: ['Russland', 'USA', 'Italien'] },
+    { q: 'An welchem Kap an der Südspitze Afrikas kommt der Tanker vorbei?', a: ['Kap der Guten Hoffnung', 'Kap der Hoffnung', 'Gute Hoffnung', 'Guten Hoffnung', 'Cape of Good Hope'], falsch: { 'Kap Agulhas': 'Super, das ist wirklich der südlichste Punkt! Auf dem Arbeitsblatt steht aber das Kap der Guten …' }, c: ['Straße von Gibraltar', 'Madagaskar', 'Persischer Golf'] },
+    { q: 'Durch welche Meerenge fährt der Tanker vom Atlantik ins Mittelmeer?', a: ['Straße von Gibraltar', 'Gibraltar', 'Meerenge von Gibraltar', 'Gibraltarstraße', 'Meerenge Gibraltar', 'Straße Gibraltar', 'Str. von Gibraltar'], c: ['Kap der Guten Hoffnung', 'Persischer Golf', 'Suezkanal'] },
+    { q: 'In welchem Hafen kommt der Öltanker an?', a: ['Triest', 'Hafen von Triest', 'Hafen Triest', 'Triest in Italien', 'Triest (Italien)'], c: ['Wien', 'Villach', 'Schwechat'] },
+    { q: 'In welchem Land liegt der Hafen Triest?', a: ['Italien', 'Italia', 'Norditalien', 'Nord-Italien', 'Republik Italien'], c: ['Österreich', 'Slowenien', 'Kroatien'] },
+    { q: 'Wie kommt das Erdöl von Triest nach Schwechat?', c: ['durch eine Pipeline', 'mit dem Öltanker', 'mit dem Flugzeug', 'mit einem Tankwagen'], a: 'durch eine Pipeline' },
+    { q: 'Auf welcher Seite von Madagaskar fährt der Tanker (laut Buch S. 10) vorbei?', c: ['östlich', 'westlich'], a: 'östlich' },
+    { q: 'Wohin will Frau Huber fahren? (Lösung vom Arbeitsblatt)', a: ['Villach', 'nach Villach', 'Stadt Villach', 'Villach in Kärnten', 'sie will nach Villach', 'sie will nach Villach fahren'], c: ['Wien', 'Graz', 'Triest'] },
+    { q: 'Ordne zu: Wo liegt das?', pairs: [['Persischer Golf', 'bei Saudi-Arabien'], ['Kap der Guten Hoffnung', 'Südspitze Afrikas'], ['Straße von Gibraltar', 'zwischen Atlantik und Mittelmeer'], ['Triest', 'Italien']] },
   ],
 });
 </script>
@@ -1429,7 +1494,7 @@ test({ id: 'bio-test-pflanzen', fach: 'biologie', name: 'Bio-Test Pflanzen', dat
 <script>
 /* ===== Fit mit Fuxi – App-Logik (Konzept wie „Mathe mit Euli“, für alle Fächer) ===== */
 const KEY = 'fuxi.v1';
-const APP_VER = '29.11.2026 22:35';
+const APP_VER = '30.11.2026 18:06';
 const AVATARS = ['🦊', '🐱', '🐼', '🦄', '🐰', '🐯', '🐸', '🐨', '🦋', '🐬', '🌸', '⭐'];
 const TITLES = ['Wissens-Entdeckerin', 'Lern-Lehrling', 'Fakten-Sammlerin', 'Wissens-Detektivin', 'Lern-Forscherin', 'Test-Heldin', 'Wissens-Genie', 'Lern-Profi', 'Wissens-Meisterin', 'Fuxi-Legende'];
 const PRAISE = ['Super gemacht! 🌟', 'Richtig! Du bist spitze! 🎉', 'Genau so! 💪', 'Perfekt! ✨', 'Klasse, das sitzt! 🙌', 'Wow, richtig! 🚀', 'Bravo! 🦊', 'Schlau wie ein Fuchs! 🧠'];
