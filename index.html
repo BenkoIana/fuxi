@@ -441,6 +441,17 @@ table.xl td.hl{outline:2.5px solid #107c41;outline-offset:-2px;background:#fff}
 .node .disc.now{animation:nowPulse 1.6s ease-in-out infinite}
 @keyframes nowPulse{0%,100%{outline:0 solid transparent}50%{outline:6px solid #ffd2c0}}
 .kurs-card{border-color:#ffc9b3;box-shadow:0 4px 0 #ffc9b3}
+/* Experimente & Referate */
+.exp-tile,.ref-tile{display:flex;gap:12px;align-items:center;width:100%;margin:0 0 10px;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.exp-tile .ric,.ref-tile .ric{font-size:30px;width:52px;height:52px;border-radius:14px;background:#fff1e8;display:grid;place-items:center;flex:none}
+.ref-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.ref-tile{align-items:flex-start;margin:0}.ref-tile.on{border-color:var(--pri);box-shadow:0 4px 0 var(--pri)}
+.steps{display:flex;flex-direction:column;gap:8px}
+.step{display:flex;gap:10px;align-items:flex-start;text-align:left;font:inherit;font-weight:600;background:#fff;border:2px solid #eadccf;border-radius:14px;padding:10px 12px;cursor:pointer;color:inherit}
+.step .chk{flex:none;width:26px;height:26px;border-radius:50%;background:#f1e5da;display:grid;place-items:center;font-weight:900;font-size:13px}
+.step.on{border-color:var(--green);background:#f0fbe6}.step.on .chk{background:var(--green);color:#fff}
+.drehbuch{padding-left:22px;line-height:1.7}
+details.reveal{margin-top:14px;background:#fff8e6;border:2px dashed #ffd36b;border-radius:14px;padding:10px 14px}details.reveal summary{font-weight:800;cursor:pointer}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#ff6b2c">
@@ -494,6 +505,7 @@ function lev(a, b) {
 const sqAns = s => deUml(noArt(normAns(s, true).toLowerCase())).normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[−–]/g, '-').replace(/\s+/g, '').replace(/(?<=[a-zß])[.\-](?=[a-zß])|\.(?=$)/g, '');
 function matchText(input, answers, { exakt = false, strict = false, avoid = [] } = {}) {
   const raw = normAns(input, true); if (!raw) return null;
+  if (/\(.*\)/.test(raw) && !answers.some(a => /\(/.test(a))) { const r = matchText(raw.replace(/\s*\([^)]*\)\s*/g, ' ').trim(), answers, { exakt, strict, avoid }); if (r) return r; }
   const x = sqAns(raw);
   // genau eine andere Antwortmöglichkeit eingegeben (z. B. „brought“ statt „bought“) → falsch, kein Tippfehler
   const isOther = avoid.some(o => sqAns(o) === x) && !answers.some(a => sqAns(a) === x);
@@ -604,6 +616,10 @@ function thema(fid, o) {
   }
   t.qs = qs; THEMEN.push(t); THEMA[t.id] = t; return t;
 }
+/* referat(fach, { id, icon, titel, passt, teaser, punkte:[…], demo, suche }) – Ideen für ein eigenes Referat */
+const REFERATE = [];
+function referat(fid, o) { REFERATE.push(Object.assign({ fach: fid }, o)); }
+const EXPERIMENTE = () => THEMEN.flatMap(t => (t.experimente || []).map((e, i) => Object.assign({ key: t.id + '#' + i, thema: t.id, fach: t.fach }, e)));
 /* test({ id, fach, name, date:'JJJJ-MM-TT', themen:[…], info }) – Schularbeiten/Tests aus dem Stoff */
 function test(o) { TESTS_C.push(Object.assign({ themen: [] }, o)); }
 
@@ -704,6 +720,36 @@ thema('geografie', {
     { q: 'Strommix Österreich 2025 (Heft): Ordne die erneuerbaren Energieträger – der <b>größte</b> Anteil zuerst.', order: ['Wasserkraft', 'Photovoltaik', 'Windenergie', 'Biomasse'] },
     { q: 'Strommix 2025 (Heft): Mehr als die Hälfte des österreichischen Stroms kommt aus Wasserkraft.', tf: true },
     { q: 'Wie viel Prozent des Stroms kommen in Österreich (2025, laut Heft) aus <b>nicht erneuerbaren</b> Energieträgern?', c: ['18 %', '82 %', '51 %', '2 %'], a: '18 %', erk: '100 % − 82 % = 18 %.' },
+  ],
+});
+
+thema('geografie', {
+  id: 'geo-kraftwerke', title: 'Natur und/oder Energie?', icon: '🏭', gruppe: G_ENERGIE, aktuell: true, src: 'Heft A2',
+  desc: 'Wärmekraftwerke, Atomkraftwerke, Wasserkraftwerke – Vorteile und Nachteile.',
+  lern: [
+    { h: 'Warum Kraftwerke?', html: `<p>Die Menschen verbrauchen Energie. Deshalb müssen <b>Kraftwerke</b> gebaut werden. Jede Art hat <b>Vorteile</b> und <b>Nachteile</b> – für uns und für die Natur.</p>` },
+    { h: 'Vorteile und Nachteile', html: `<table class="tbl"><tr><th></th><th>✅ Vorteil</th><th>❌ Nachteil</th></tr>
+      <tr><td><b>Wärmekraftwerke</b><br><small>(Erdöl, Erdgas, Kohle)</small></td><td>immer verfügbar</td><td>bei der Verbrennung entsteht <b>CO₂</b> (= Kohlenstoffdioxid)</td></tr>
+      <tr><td><b>Atomkraftwerke</b></td><td>viel Energie und kein CO₂</td><td>es bleibt <b>radioaktiver Atommüll</b> über</td></tr>
+      <tr><td><b>Wasserkraftwerke</b></td><td><b>erneuerbarer</b> Energieträger und kein CO₂</td><td><b>Verbauung der Landschaft</b>; ein Kraftwerk ist ein <b>Hindernis für Fische</b></td></tr></table>
+      <div class="merke">Wärme → CO₂ · Atom → Atommüll · Wasser → Landschaft &amp; Fische</div>` },
+  ],
+  fragen: [
+    { q: 'Warum müssen Kraftwerke gebaut werden?', c: ['Weil die Menschen Energie verbrauchen', 'Weil sie die Landschaft schöner machen', 'Damit Fische wandern können', 'Weil es zu viel Strom gibt'], a: 'Weil die Menschen Energie verbrauchen' },
+    { q: 'Welche Energieträger werden in <b>Wärmekraftwerken</b> verbrannt? Kreuze an.', m: ['Erdöl', 'Erdgas', 'Kohle', 'Wasser', 'Wind'], a: ['Erdöl', 'Erdgas', 'Kohle'] },
+    { q: 'Was entsteht bei der Verbrennung in einem Wärmekraftwerk?', a: ['CO2', 'CO₂', 'Kohlenstoffdioxid', 'Kohlendioxid', 'Kohlenstoffdioxid (CO2)', 'CO2 (Kohlenstoffdioxid)', 'Kohlenstoffdioxid CO2', 'C02'], c: ['Atommüll', 'Sauerstoff', 'Wasserdampf'] },
+    { q: 'CO₂ ist das chemische Zeichen für ___.', gap: ['Kohlenstoffdioxid|Kohlendioxid|Kohlenstoff-Dioxid|Kohlenstofdioxid|Kohlenstoffdioxyd|Kohlenstoffdyoxid|Kolenstoffdioxid'], genau: true, falsch: { 'Kohlenstoffoxid': 'Fast – aber das wäre ein anderer Stoff. CO₂ hat zwei O: Kohlenstoff<b>di</b>oxid.', 'Kohlenmonoxid': 'Kohlenmonoxid ist CO (ein O). CO₂ = Kohlenstoff<b>di</b>oxid.' } },
+    { q: 'Was ist ein <b>Vorteil</b> von Wärmekraftwerken?', c: ['Sie sind immer verfügbar', 'Es entsteht kein CO₂', 'Sie sind erneuerbar', 'Es bleibt kein Müll über'], a: 'Sie sind immer verfügbar' },
+    { q: 'Was bleibt bei einem <b>Atomkraftwerk</b> über?', a: ['radioaktiver Atommüll', 'Atommüll', 'radioaktiver Müll', 'radioaktiver Abfall', 'Atomabfall', 'radioaktive Abfälle', 'Es bleibt ein radioaktiver Atommüll über', 'Atommüll (radioaktiv)'], c: ['CO₂', 'Asche', 'Schlamm'], falsch: { 'CO2': 'Atomkraftwerke machen kein CO₂. Es bleibt radioaktiver Atom… über.' } },
+    { q: 'Kreuze die <b>Vorteile</b> von Atomkraftwerken an.', m: ['viel Energie', 'kein CO₂', 'kein Atommüll', 'erneuerbar'], a: ['viel Energie', 'kein CO₂'] },
+    { q: 'Kreuze die <b>Vorteile</b> von Wasserkraftwerken an.', m: ['erneuerbarer Energieträger', 'kein CO₂', 'kein Hindernis für Fische', 'keine Verbauung der Landschaft'], a: ['erneuerbarer Energieträger', 'kein CO₂'] },
+    { q: 'Kreuze die <b>Nachteile</b> von Wasserkraftwerken an.', m: ['Verbauung der Landschaft', 'Hindernis für Fische', 'radioaktiver Atommüll', 'bei der Verbrennung entsteht CO₂'], a: ['Verbauung der Landschaft', 'Hindernis für Fische'] },
+    { q: 'Ein Wasserkraftwerk ist ein Hindernis für ___.', gap: ['Fische|Fisch|Wassertiere|Fische und andere Wassertiere'] },
+    { q: 'Ordne den <b>Nachteil</b> dem Kraftwerk zu.', pairs: [['bei der Verbrennung entsteht CO₂', 'Wärmekraftwerk'], ['radioaktiver Atommüll bleibt über', 'Atomkraftwerk'], ['Hindernis für Fische', 'Wasserkraftwerk']] },
+    { q: 'Ordne den <b>Vorteil</b> dem Kraftwerk zu.', pairs: [['immer verfügbar', 'Wärmekraftwerk'], ['viel Energie und kein CO₂', 'Atomkraftwerk'], ['erneuerbar und kein CO₂', 'Wasserkraftwerk']] },
+    { q: 'Bei Wasserkraftwerken entsteht kein CO₂.', tf: true },
+    { q: 'Atomkraftwerke nutzen einen erneuerbaren Energieträger.', tf: false, erk: 'Atomkraftwerke brauchen Uran aus der Erde – das ist nicht erneuerbar. Erneuerbar ist z. B. die Wasserkraft.' },
+    { q: 'Welches Kraftwerk hat <b>keinen</b> der beiden Nachteile CO₂ und Atommüll?', c: ['Wasserkraftwerk', 'Wärmekraftwerk', 'Atomkraftwerk'], a: 'Wasserkraftwerk' },
   ],
 });
 
@@ -1020,24 +1066,251 @@ thema('biologie', {
 });
 </script>
 <script>
-/* ===== Physik ===== */
+/* ===== Physik – Heft ab 11.9.2026 (Fotos vom 2.12.2026): Was ist Physik, Aggregatzustände, Akustik, Ohr, Ton/Klang, Lärm, Licht =====
+   experimente: [{ titel, dauer, material:[], schritte:[], beobachte, warum, video, achtung }] – Vorschläge für zu Hause (mit Video-Drehbuch)
+   referat('physik', { … }) – Ideen zum Präsentieren */
+const PH = '⚛️ Physik';
+
 thema('physik', {
-  id: 'ph-aggregat', title: 'Aggregatzustände', icon: '🧊', gruppe: '🧪 Zum Ausprobieren', desc: 'Probe-Stoff – fest, flüssig, gasförmig und das Teilchenmodell.',
+  id: 'ph-was-ist', title: 'Was ist Physik?', icon: '🔭', gruppe: PH, aktuell: true, src: 'Heft 11.9.',
+  desc: 'Was Physik macht – und wie ein fairer Versuch funktioniert.',
   lern: [
-    { h: 'Fest, flüssig, gasförmig', html: `<p>Jeder Stoff besteht aus winzigen <b>Teilchen</b>, die sich ständig bewegen.</p><p><b>Fest</b> (Eis): Teilchen eng beisammen, auf festem Platz, sie schwingen nur.</p><p><b>Flüssig</b> (Wasser): Teilchen nah beisammen, aber verschiebbar.</p><p><b>Gasförmig</b> (Wasserdampf): Teilchen weit auseinander, bewegen sich schnell und frei.</p><div class="merke">Je wärmer, desto schneller bewegen sich die Teilchen.</div>` },
-    { h: 'Übergänge', html: `<p>fest → flüssig: <b>schmelzen</b> · flüssig → fest: <b>erstarren</b></p><p>flüssig → gasförmig: <b>verdampfen</b> (verdunsten) · gasförmig → flüssig: <b>kondensieren</b></p><p>fest → gasförmig: <b>sublimieren</b> · gasförmig → fest: <b>resublimieren</b></p><div class="merke">Wasser schmilzt bei 0 °C und siedet bei 100 °C (auf Meereshöhe).</div>` },
+    { h: 'Physik', html: `<p>Physik ist ein Teil der <b>Naturwissenschaften</b>. Sie versucht, Vorgänge in <b>Natur und Alltag</b></p><p>1. zu <b>beschreiben</b>,<br>2. <b>vorherzusagen</b> und<br>3. zu <b>erklären</b>.</p><div class="merke">Physik: beschreiben · vorhersagen · erklären</div>` },
+    { h: 'Versuch: Zwei Blätter fallen', html: `<p>Zwei gleiche Blätter Papier: eines bleibt glatt, eines wird <b>zerknüllt</b>. Beide lässt man gleichzeitig aus der <b>gleichen Höhe</b> fallen.</p><p><b>Beobachtung:</b> Das glatte Blatt kommt <b>langsam</b> nach unten, das zerknüllte <b>schnell</b>.</p><p><b>Warum?</b> Das glatte Blatt wird von der <b>Luft</b> stärker gebremst (Luftwiderstand). Beide sind gleich schwer!</p><div class="merke">Fairer Versuch: Nur <b>eine</b> Sache ändern (glatt/zerknüllt) – alles andere gleich lassen (gleiche Höhe, gleiches Papier, gleichzeitig loslassen).</div>` },
   ],
   fragen: [
-    { q: 'Wie heißt der Übergang von fest zu flüssig?', a: 'schmelzen', c: ['erstarren', 'verdampfen', 'kondensieren'] },
-    { q: 'Wie heißt der Übergang von gasförmig zu flüssig?', a: ['kondensieren', 'Kondensation'], c: ['verdampfen', 'schmelzen', 'sublimieren'], erk: 'Zum Beispiel beschlägt ein kalter Spiegel im Bad.' },
-    { q: 'Wie heißt der Übergang von flüssig zu fest?', a: ['erstarren', 'Erstarrung', 'gefrieren'], c: ['schmelzen', 'kondensieren', 'resublimieren'] },
-    { q: 'Bei wie viel °C siedet Wasser (auf Meereshöhe)?', a: ['100', '100 °C', '100°C', '100 Grad', '100 Grad Celsius', '100°', 'hundert'], c: ['0 °C', '50 °C', '200 °C'] },
-    { q: 'Ordne den Aggregatzustand zu.', pairs: [['Eis', 'fest'], ['Wasser', 'flüssig'], ['Wasserdampf', 'gasförmig']] },
-    { q: 'In welchem Zustand sind die Teilchen am weitesten voneinander entfernt?', a: ['gasförmig', 'Gas', 'im gasförmigen Zustand'], c: ['fest', 'flüssig'] },
-    { q: 'Wenn ein Stoff wärmer wird, bewegen sich seine Teilchen schneller.', tf: true },
-    { q: 'Raureif entsteht, wenn Wasserdampf direkt zu Eis wird. Das nennt man ___.', gap: ['resublimieren|Resublimation|resublimation'] },
+    { q: 'Physik ist ein Teil der ___.', gap: ['Naturwissenschaften|Naturwissenschaft|Naturwiss.'] },
+    { q: 'Was versucht die Physik mit Vorgängen in Natur und Alltag? Kreuze die drei an.', m: ['beschreiben', 'vorhersagen', 'erklären', 'verbieten', 'verkaufen'], a: ['beschreiben', 'vorhersagen', 'erklären'] },
+    { q: 'Zwei-Blätter-Versuch: Welches Blatt kommt <b>schneller</b> unten an?', c: ['das zerknüllte Blatt', 'das glatte Blatt', 'beide gleich schnell'], a: 'das zerknüllte Blatt' },
+    { q: 'Warum fällt das glatte Blatt langsamer?', c: ['Die Luft bremst es stärker', 'Es ist schwerer', 'Es ist leichter', 'Es wird vom Boden abgestoßen'], a: 'Die Luft bremst es stärker', erk: 'Beide Blätter sind gleich schwer – nur der Luftwiderstand ist verschieden.' },
+    { q: 'Was ist beim Zwei-Blätter-Versuch wichtig, damit er fair ist?', c: ['Beide aus der gleichen Höhe gleichzeitig fallen lassen', 'Das zerknüllte Blatt höher halten', 'Ein Blatt nass machen', 'Ein Blatt fester werfen'], a: 'Beide aus der gleichen Höhe gleichzeitig fallen lassen' },
+    { q: 'Bei einem fairen Versuch ändert man immer nur eine Sache.', tf: true },
+  ],
+  experimente: [
+    { titel: 'Zwei Blätter – wer ist schneller unten?', dauer: '10 Minuten', material: ['2 gleiche Blätter Papier'],
+      schritte: ['Vermutung aufschreiben: Welches Blatt ist schneller?', 'Ein Blatt glatt lassen, das andere fest zerknüllen.', 'Beide Blätter in der gleichen Höhe halten – Arme hoch strecken reicht.', 'Gleichzeitig loslassen – 3-mal wiederholen.', 'Bonus: Das glatte Blatt waagrecht und dann senkrecht fallen lassen. Was ändert sich?'],
+      beobachte: 'Das zerknüllte Blatt landet viel früher.', warum: 'Beide sind gleich schwer, aber das glatte Blatt hat eine große Fläche – die Luft bremst es stärker (Luftwiderstand).',
+      video: 'Von der Seite filmen, Handy ruhig auf einen Stapel Bücher legen. In Zeitlupe filmen, wenn das Handy das kann!' },
   ],
 });
+
+thema('physik', {
+  id: 'ph-aggregat', title: 'Aggregatzustände', icon: '🧊', gruppe: PH, aktuell: true, src: 'Heft 10.10.',
+  desc: 'Fest, flüssig, gasförmig – und die Übergänge, auch sublimieren und resublimieren.',
+  lern: [
+    { h: 'Fest, flüssig, gasförmig', html: `<p>Jeder Stoff besteht aus winzigen <b>Teilchen</b>, die sich ständig bewegen.</p><p><b>Fest</b> (Eis): Teilchen fest an ihrem Platz · <b>Flüssig</b> (Wasser): Teilchen gleiten aneinander vorbei · <b>Gasförmig</b> (Wasserdampf): Teilchen fliegen frei und weit auseinander.</p>` },
+    { h: 'Übergänge', html: `<p>fest → flüssig: <b>schmelzen</b> · flüssig → fest: <b>erstarren</b></p><p>flüssig → gasförmig: <b>verdampfen</b> · gasförmig → flüssig: <b>kondensieren</b></p><p>fest → gasförmig (ohne flüssig zu werden): <b>sublimieren</b><br>gasförmig → fest: <b>resublimieren</b> (z. B. Raureif, Eisblumen am Fenster)</p><p>Beispiele fürs <b>Sublimieren</b>: Schnee verschwindet bei Frost langsam, ohne zu schmelzen · Wäsche trocknet im Frost · Trockeneis.</p><div class="merke">Heft: fest → gasförmig = sublimieren · gasförmig → fest = resublimieren</div>` },
+  ],
+  fragen: [
+    { q: 'Wie heißt der Übergang von <b>fest</b> direkt zu <b>gasförmig</b>?', a: ['sublimieren', 'Sublimation', 'Sublimieren'], c: ['resublimieren', 'verdampfen', 'schmelzen'] },
+    { q: 'Wie heißt der Übergang von <b>gasförmig</b> direkt zu <b>fest</b>?', a: ['resublimieren', 'Resublimation', 'Resublimieren'], c: ['sublimieren', 'kondensieren', 'erstarren'] },
+    { q: 'Wie heißt der Übergang von fest zu flüssig?', a: ['schmelzen', 'Schmelzen'], alt: ['schmilzt', 'auftauen', 'Schmelzvorgang'], c: ['erstarren', 'verdampfen', 'kondensieren'] },
+    { q: 'Wie heißt der Übergang von gasförmig zu flüssig?', a: ['kondensieren', 'Kondensation'], alt: ['verflüssigen'], c: ['verdampfen', 'schmelzen', 'sublimieren'], erk: 'Zum Beispiel beschlägt ein kalter Spiegel im Bad.' },
+    { q: 'Wie heißt der Übergang von flüssig zu fest?', a: ['erstarren', 'Erstarrung', 'gefrieren'], c: ['schmelzen', 'kondensieren', 'resublimieren'] },
+    { q: 'Raureif entsteht, wenn Wasserdampf direkt zu Eis wird. Das nennt man ___.', gap: ['resublimieren|Resublimation|desublimieren|Desublimation'], falsch: { 'sublimieren': 'Genau umgekehrt! sublimieren = fest → gasförmig. Hier: gasförmig → fest = <b>re</b>sublimieren.', 'Sublimation': 'Genau umgekehrt! Hier: gasförmig → fest = <b>Re</b>sublimation.' } },
+    { q: 'Ordne den Aggregatzustand zu.', pairs: [['Eis', 'fest'], ['Wasser', 'flüssig'], ['Wasserdampf', 'gasförmig']] },
+    { q: 'In welchem Zustand sind die Teilchen am weitesten voneinander entfernt?', c: ['gasförmig', 'fest', 'flüssig'], a: 'gasförmig' },
+  ],
+  experimente: [
+    { titel: 'Eis-Wettrennen: Wo schmilzt es am schnellsten?', dauer: '30 Minuten', material: ['4 gleich große Eiswürfel', '4 Teller', 'Salz, Zucker', 'Uhr'],
+      schritte: ['Auf jeden Teller einen Eiswürfel legen.', 'Teller 1–3 nebeneinander an den gleichen Ort: Teller 1 nichts · Teller 2 etwas Salz · Teller 3 etwas Zucker. Teller 4 neben (nicht auf) die Heizung.', 'Vermutung: Welcher ist zuerst geschmolzen?', 'Alle 5 Minuten fotografieren.'],
+      beobachte: 'Salz am schnellsten, Wärme auch schnell, Zucker nur ein bisschen schneller als ohne alles. Fühl mal: Das Salzwasser auf dem Teller ist kälter als 0 °C!', achtung: 'Eis mit Salz nicht in der Hand halten – das kann die Haut verletzen.', warum: 'Schmelzen = fest → flüssig. Wärme gibt den Teilchen Energie. Salz senkt die Temperatur, bei der Eis schmilzt – darum wird im Winter Salz gestreut.',
+      video: 'Zeitraffer! Handy fest hinstellen und alle paar Minuten ein Foto oder einen Zeitraffer aufnehmen.' },
+  ],
+});
+
+thema('physik', {
+  id: 'ph-schall', title: 'Akustik: Was ist Schall?', icon: '🔊', gruppe: PH, aktuell: true, src: 'Heft 20.10.',
+  desc: 'Schallquellen, wie sich Schall ausbreitet und wie schnell er ist.',
+  lern: [
+    { h: 'Akustik', html: `<p>Die <b>Akustik</b> beschäftigt sich mit der <b>Ausbreitung von Schall</b>.</p><p>Schall breitet sich <b>in alle Richtungen</b> von der <b>Schallquelle</b> aus.</p><p><b>Schallquellen</b> sind zum Beispiel: ein platzender <b>Ballon</b>, der <b>Kehlkopf</b> mit den <b>Stimmbändern</b>, <b>Musikinstrumente</b>, eine <b>Stimmgabel</b>.</p>` },
+    { h: 'Wie funktioniert das?', html: `<p>Die Schallquelle <b>schwingt</b>. Dadurch werden die Teilchen (Atome) daneben zum <b>Schwingen angeregt</b>. Sie <b>geben Stöße weiter</b> – wie bei einer Reihe Dominosteine.</p><div class="merke">In festen Stoffen sind die Teilchen fest miteinander verbunden – dort wird der Schall am schnellsten weitergegeben: <b>fest &gt; flüssig &gt; gasförmig</b>.</div><p class="small">Im Heft steht: „Je mehr Atome, desto besser.“ Genauer: Es kommt vor allem darauf an, wie fest die Teilchen verbunden sind.</p><p>Darum gibt es im <b>Weltall</b> (Vakuum, keine Teilchen) <b>keinen Schall</b>.</p>` },
+    { h: 'Wie schnell ist Schall?', html: `<table class="tbl"><tr><td>💨 <b>Luft</b></td><td>ca. <b>340 m/s</b> (Meter pro Sekunde)</td></tr><tr><td>💧 <b>Wasser</b></td><td>ca. <b>1 500 m/s</b> (im Heft: 1 600 m/s)</td></tr><tr><td>🔩 <b>Metalle</b></td><td>ca. <b>5 000 m/s</b></td></tr></table><div class="merke">Luft &lt; Wasser &lt; Metall – im Metall ist Schall am schnellsten.</div><p>Tipp: Zwischen Blitz und Donner die Sekunden zählen und durch 3 teilen = so viele Kilometer ist das Gewitter entfernt (340 m/s ≈ 1 km in 3 Sekunden).</p>` },
+  ],
+  fragen: [
+    { q: 'Womit beschäftigt sich die <b>Akustik</b>?', c: ['mit der Ausbreitung von Schall', 'mit Licht und Farben', 'mit Strom', 'mit dem Wetter'], a: 'mit der Ausbreitung von Schall' },
+    { q: 'Die Lehre vom Schall heißt ___.', gap: ['Akustik|Akkustik|Schalllehre|Lehre vom Schall'] },
+    { q: 'In welche Richtung breitet sich Schall von der Schallquelle aus?', c: ['in alle Richtungen', 'nur nach vorne', 'nur nach oben', 'nur nach unten'], a: 'in alle Richtungen' },
+    { q: 'Kreuze alle <b>Schallquellen</b> an.', m: ['platzender Ballon', 'Stimmbänder im Kehlkopf', 'Musikinstrument', 'Stimmgabel', 'Watte', 'Schatten'], a: ['platzender Ballon', 'Stimmbänder im Kehlkopf', 'Musikinstrument', 'Stimmgabel'] },
+    { q: 'Womit erzeugen wir Menschen beim Sprechen Schall?', a: ['Stimmbänder', 'mit den Stimmbändern', 'Kehlkopf', 'Stimmbänder im Kehlkopf', 'Kehlkopf und Stimmbänder', 'Stimmlippen', 'Stimmband'], c: ['Trommelfell', 'Ohrmuschel', 'Lunge'] },
+    { q: 'Was passiert mit den Teilchen, wenn sich Schall ausbreitet?', c: ['Sie werden zum Schwingen angeregt und geben Stöße weiter', 'Sie fliegen vom Ton weg bis ins Ohr', 'Sie bleiben ganz still', 'Sie werden heiß und schmelzen'], a: 'Sie werden zum Schwingen angeregt und geben Stöße weiter' },
+    { q: 'Wie schnell ist Schall ungefähr in <b>Luft</b>?', c: ['340 m/s', '5 000 m/s', '1 600 m/s', '34 m/s'], a: '340 m/s' },
+    { q: 'Ordne von <b>langsam</b> nach <b>schnell</b>: Wo breitet sich Schall aus?', order: ['Luft', 'Wasser', 'Metall'] },
+    { q: 'Wo breitet sich Schall am <b>schnellsten</b> aus?', a: ['Metall', 'in Metall', 'Metalle', 'im Metall', 'Eisen', 'Stahl'], alt: ['in festen Stoffen', 'feste Stoffe', 'Festkörper', 'Festkörpern'], c: ['Luft', 'Wasser', 'Vakuum'] },
+    { q: 'In festen Stoffen breitet sich Schall schneller aus als in Luft.', tf: true, erk: 'Fest &gt; flüssig &gt; gasförmig – im Heft: „Je mehr Atome, desto besser.“' },
+    { q: 'Im Weltall kann man eine Explosion hören.', tf: false, erk: 'Im Weltall gibt es (fast) keine Teilchen – also nichts, das die Stöße weitergeben könnte.' },
+    { q: 'Ordne zu: Wie schnell ist Schall?', pairs: [['Luft', 'ca. 340 m/s'], ['Wasser', 'ca. 1 500 m/s'], ['Metall', 'ca. 5 000 m/s']] },
+  ],
+  experimente: [
+    { titel: 'Schall sichtbar machen: Hüpfender Reis', dauer: '15 Minuten', material: ['Schüssel', 'Frischhaltefolie', 'Gummiring', 'eine Handvoll Reis oder Zucker', 'Kochtopf und Kochlöffel'],
+      schritte: ['Folie straff über die Schüssel spannen und mit dem Gummiring festmachen.', 'Ein paar Reiskörner auf die Folie legen.', 'Den Topf in der Hand halten (nicht auf den Tisch stellen!) und ca. 20 cm neben der Schüssel anschlagen.', 'Dann laut „Aaaah“ ganz nah an der Folie singen – hoch und tief.'],
+      beobachte: 'Die Reiskörner hüpfen, obwohl niemand die Schüssel berührt – bei tiefen, lauten Tönen am stärksten.', achtung: 'Nicht direkt neben dem Ohr auf den Topf schlagen.', warum: 'Der Topf schwingt und stößt die Luftteilchen an. Diese geben die Stöße weiter bis zur Folie – die Folie schwingt mit und der Reis hüpft. Schall ist Schwingung!',
+      video: 'Ganz nah an die Folie zoomen. Zuerst die Frage: „Kann man Schall sehen?“' },
+    { titel: 'Becher-Telefon', dauer: '20 Minuten', material: ['2 Joghurt- oder Pappbecher', '5–10 m Schnur', 'Nadel oder Bleistift (Erwachsene helfen)', '2 Büroklammern'],
+      schritte: ['In jeden Becherboden ein kleines Loch machen.', 'Schnur durchfädeln und innen an einer Büroklammer festknoten.', 'Zu zweit auseinandergehen, bis die Schnur straff ist.', 'Die Schnur darf nichts berühren. Leise in einen Becher sprechen – der andere hält seinen ans Ohr.', 'Vergleich: Schnur locker lassen. Was passiert?'],
+      beobachte: 'Mit straffer Schnur hört man das Flüstern deutlich, mit lockerer kaum.', warum: 'Der Becherboden schwingt. Die straffe Schnur gibt jedes Ziehen und Nachlassen weiter, und der Schall verteilt sich nicht im ganzen Raum. Eine lockere Schnur hängt durch und gibt die Schwingung nicht weiter.', achtung: 'Schnur nicht über Stiegen oder Gehwege spannen (Stolperfalle) und nie um den Hals legen.',
+      video: 'Zwei Leute filmen: einen beim Flüstern, einen beim Hören. Danach erklären, warum die Schnur straff sein muss.' },
+    { titel: 'Ohr auf den Tisch: Schall in Holz', dauer: '5 Minuten', material: ['ein langer Tisch', 'ein Bleistift oder eine Münze'],
+      schritte: ['Jemand kratzt am anderen Tischende ganz leise mit der Münze.', 'Zuerst normal zuhören.', 'Dann das Ohr auf die Tischplatte legen und nochmal hören.'],
+      beobachte: 'Mit dem Ohr auf dem Tisch ist das Kratzen viel lauter.', warum: 'Im Holz bleibt der Schall in der Tischplatte und verteilt sich nicht im ganzen Zimmer – darum kommt am Ohr viel mehr an. In festen Stoffen ist Schall außerdem schneller.',
+      video: 'Kurzes Video mit „vorher/nachher“ – und das Ergebnis mit der Tabelle Luft, Wasser, Metall verbinden.' },
+    { titel: 'Wie weit ist das Gewitter?', dauer: 'beim nächsten Gewitter', material: ['Uhr oder Handy-Stoppuhr', 'ein sicherer Platz im Haus'],
+      schritte: ['Nur von drinnen beobachten!', 'Fenster zu lassen, nicht auf Balkon oder Terrasse gehen.', 'Beim Blitz die Stoppuhr starten.', 'Beim Donner stoppen.', 'Sekunden durch 3 teilen = Entfernung in Kilometern.'],
+      beobachte: 'Den Blitz sieht man sofort, den Donner hört man später.', warum: 'Licht ist rund 300 000 km pro Sekunde schnell – praktisch sofort da. Schall nur ca. 340 m/s – in 3 Sekunden ungefähr 1 km.',
+      video: 'Gewitter vom Fenster filmen und die Sekunden laut mitzählen.', achtung: 'Bei Gewitter nie draußen experimentieren – nur drinnen bei geschlossenem Fenster. Unter 10 Sekunden ist das Gewitter sehr nah: nicht am Fenster stehen.' },
+  ],
+});
+
+thema('physik', {
+  id: 'ph-ohr', title: 'Das Ohr', icon: '👂', gruppe: PH, aktuell: true, src: 'Heft (Video: Ohr)',
+  desc: 'Außenohr, Mittelohr, Innenohr – und wie aus Schall ein Signal fürs Gehirn wird.',
+  lern: [
+    { h: 'Wozu hören wir?', html: `<p>Der <b>Hörsinn</b> <b>warnt uns vor Gefahren</b> und macht es möglich, dass wir <b>hören</b> (und uns verständigen).</p>` },
+    { h: 'Drei Bereiche', html: `<table class="tbl"><tr><td><b>Außenohr</b></td><td>Ohrmuschel, Gehörgang</td></tr><tr><td><b>Mittelohr</b></td><td>Trommelfell, Gehörknöchelchen: <b>Hammer, Amboss, Steigbügel</b></td></tr><tr><td><b>Innenohr</b></td><td><b>Schnecke</b> – so groß wie eine <b>Erbse</b></td></tr></table><p class="small">Das Trommelfell ist genau die Grenze zwischen Außenohr und Mittelohr. Im Heft steht es beim Mittelohr.</p><div class="merke">Hammer, Amboss, Steigbügel – die kleinsten Knochen des Körpers!</div>` },
+    { h: 'Der Weg des Schalls im Ohr', html: `<p>1. Die <b>Ohrmuschel</b> fängt die Schallwellen auf.<br>2. Durch den <b>Gehörgang</b> kommen sie zum <b>Trommelfell</b> – es beginnt zu <b>schwingen</b>.<br>3. Die <b>Gehörknöchelchen</b> (Hammer, Amboss, Steigbügel) <b>verstärken</b> die Schwingung und <b>übertragen</b> sie ans Innenohr.<br>4. In der <b>Schnecke</b> ist eine <b>Flüssigkeit</b>. Wenn sie schwingt, bewegen sich winzige <b>Härchen</b>.<br>5. Die Bewegung der Härchen gibt ein <b>Signal ans Gehirn</b> – und wir hören!</p>` },
+  ],
+  fragen: [
+    { q: 'Wofür ist der Hörsinn wichtig? Kreuze an.', m: ['Er warnt uns vor Gefahren', 'Er macht es möglich, dass wir hören', 'Er hilft beim Verdauen', 'Er macht die Augen scharf'], a: ['Er warnt uns vor Gefahren', 'Er macht es möglich, dass wir hören'] },
+    { q: 'In welche drei Bereiche teilt man das Ohr ein? Ordne von <b>außen nach innen</b>.', order: ['Außenohr', 'Mittelohr', 'Innenohr'], tipp: 'Von außen nach innen.' },
+    { q: 'Ordne zu: Zu welchem Bereich gehört das?', pairs: [['Ohrmuschel', 'Außenohr'], ['Gehörgang', 'Außenohr'], ['Hammer, Amboss, Steigbügel', 'Mittelohr'], ['Schnecke', 'Innenohr']] },
+    { q: 'Die Gehörknöchelchen heißen Hammer, ___ und Steigbügel.', gap: ['Amboss|Amboß'] },
+    { q: 'Kreuze die drei Gehörknöchelchen an.', m: ['Hammer', 'Amboss', 'Steigbügel', 'Schnecke', 'Trommelfell', 'Sattel'], a: ['Hammer', 'Amboss', 'Steigbügel'] },
+    { q: 'Wie heißt der Teil des Innenohrs, der so groß wie eine Erbse ist?', a: ['Schnecke', 'die Schnecke', 'Hörschnecke', 'Gehörschnecke', 'Cochlea'], c: ['Trommelfell', 'Amboss', 'Ohrmuschel'] },
+    { q: 'Was macht die <b>Ohrmuschel</b>?', c: ['Sie fängt die Schallwellen auf', 'Sie schickt Signale ans Gehirn', 'Sie ist mit Flüssigkeit gefüllt', 'Sie erzeugt Töne'], a: 'Sie fängt die Schallwellen auf' },
+    { q: 'Was passiert mit dem <b>Trommelfell</b>, wenn Schall ankommt?', c: ['Es beginnt zu schwingen', 'Es reißt jedes Mal', 'Es wird hart', 'Es leuchtet'], a: 'Es beginnt zu schwingen' },
+    { q: 'Was machen die Gehörknöchelchen?', c: ['Sie verstärken die Schwingung und übertragen sie ans Innenohr', 'Sie fangen den Schall auf', 'Sie schicken das Signal ans Gehirn', 'Sie produzieren Ohrenschmalz'], a: 'Sie verstärken die Schwingung und übertragen sie ans Innenohr' },
+    { q: 'Was ist in der Schnecke?', c: ['eine Flüssigkeit mit winzigen Härchen', 'Luft und kleine Knochen', 'nur Luft', 'ein kleiner Lautsprecher'], a: 'eine Flüssigkeit mit winzigen Härchen' },
+    { q: 'Bring den Weg des Schalls im Ohr in die richtige Reihenfolge.', order: ['Ohrmuschel fängt den Schall auf', 'Trommelfell schwingt', 'Gehörknöchelchen verstärken', 'Flüssigkeit in der Schnecke schwingt', 'Härchen bewegen sich', 'Signal ans Gehirn'] },
+    { q: 'Wohin schicken die Härchen in der Schnecke ihr Signal?', a: ['Gehirn', 'ans Gehirn', 'zum Gehirn', 'Hirn'], alt: ['Hörzentrum', 'Großhirn', 'Hörnerv zum Gehirn', 'über den Hörnerv ans Gehirn'], c: ['Herz', 'Trommelfell', 'Mund'] },
+  ],
+  experimente: [
+    { titel: 'Woher kommt das Geräusch? (Richtungshören)', dauer: '10 Minuten', material: ['ein Tuch zum Augenverbinden', 'ein Schlüsselbund', 'eine zweite Person'],
+      schritte: ['Mit verbundenen Augen in die Mitte des Zimmers setzen.', 'Die andere Person klappert leise von verschiedenen Seiten.', 'Mit dem Finger zeigen, woher das Geräusch kommt – Treffer zählen.', 'Dann ein Ohr mit der Hand zuhalten und nochmal probieren.'],
+      beobachte: 'Mit beiden Ohren findest du die Richtung gut, mit einem Ohr viel schlechter.', warum: 'Der Schall kommt beim näheren Ohr ein kleines bisschen früher und lauter an. Das Gehirn vergleicht beide Ohren und berechnet daraus die Richtung.',
+      video: 'Ergebnisse als Strichliste ins Bild halten: „mit 2 Ohren: 8 von 10 – mit 1 Ohr: 4 von 10“.' },
+    { titel: 'Riesen-Ohrmuschel', dauer: '10 Minuten', material: ['ein großes Blatt Papier oder Karton', 'Klebeband', 'eine leise tickende Uhr oder ein Handy mit leiser Musik'],
+      schritte: ['Aus dem Papier einen großen Trichter rollen und festkleben.', 'Die leise Uhr in einiger Entfernung hinlegen. Den Trichter nur an die Ohrmuschel halten, nie in den Gehörgang stecken.', 'Zuerst ohne, dann mit dem Trichter am Ohr hören.'],
+      beobachte: 'Mit dem Trichter ist es deutlich lauter.', warum: 'Der Trichter fängt mehr Schallwellen auf – genau wie die Ohrmuschel, nur größer. So hören Tiere mit großen Ohren (Fuchs! 🦊) besonders gut.',
+      video: 'Vergleich „ohne/mit Trichter“ und zum Schluss die Ohrmuschel am eigenen Ohr zeigen.' },
+  ],
+});
+
+thema('physik', {
+  id: 'ph-ton', title: 'Ton, Klang, Geräusch, Knall', icon: '🎵', gruppe: PH, aktuell: true, src: 'Heft (Video: Klang, Ton & Geräusch) · Buch S. 36',
+  desc: 'Amplitude und Frequenz – und was Ton, Klang, Geräusch und Knall unterscheidet.',
+  lern: [
+    { h: 'Amplitude = Lautstärke', html: `<p>Schall stellt man als <b>Welle</b> dar. Die <b>Amplitude</b> ist die größte <b>Auslenkung</b> (wie hoch die Welle ausschlägt).</p><div class="merke">Die Amplitude bestimmt die <b>Lautstärke</b>: große Amplitude = laut, kleine Amplitude = leise.</div>` },
+    { h: 'Frequenz = Tonhöhe', html: `<p>Die <b>Frequenz f</b> sagt, wie viele <b>Schwingungen pro Sekunde</b> stattfinden. Einheit: <b>Hertz (Hz)</b>.</p><p>Viele Schwingungen dicht hintereinander = <b>hohe Frequenz</b> = <b>hoher Ton</b>.<br>Wenige, breite Schwingungen = <b>tiefe Frequenz</b> = <b>tiefer Ton</b>.</p><p><b>Beispiel Herzfrequenz</b> (Buch S. 36): In <b>20 s</b> zählt man <b>27 Schläge</b>.<br>→ pro Minute: 27 · 3 = <b>81 Schläge/Minute</b><br>→ pro Sekunde: 81 : 60 = <b>1,35 Schläge pro Sekunde = 1,35 Hz</b></p><p class="small">Der Mensch hört ungefähr von 20 Hz bis 20 000 Hz. Höher = Ultraschall (Fledermäuse!).</p>` },
+    { h: 'Ton, Klang, Geräusch, Knall', html: `<p><b>Ton</b>: entsteht durch eine <b>einzelne Sinusschwingung</b> (= eine ganz gleichmäßige Welle) – nur <b>eine</b> Frequenz, z. B. eine Stimmgabel mit <b>440 Hz</b> (Kammerton a).</p><p><b>Klang</b>: entsteht durch die <b>Überlagerung von vielen Sinusschwingungen</b>. Er ist <b>periodisch</b> (wiederholt sich immer gleich), aber komplizierter als eine reine Schwingung – z. B. ein <b>Klavierklang</b>.</p><p><b>Geräusch</b>: viele Frequenzen <b>unregelmäßig</b> durcheinander, nicht periodisch – z. B. Rauschen, Rascheln.</p><p><b>Knall</b>: ein <b>sehr lautes und kurzes</b> Geräusch mit vielen Frequenzen. <b>Ursache</b>: eine kurze, extrem heftige Luftbewegung – z. B. platzender Luftballon, <b>Donner</b>, Schuss, <b>Überschallknall</b>, <b>Peitsche</b>.</p><div class="merke">Ton = 1 Sinusschwingung · Klang = viele, regelmäßig · Geräusch = viele, unregelmäßig · Knall = sehr laut + kurz</div>` },
+  ],
+  fragen: [
+    { q: 'Was bestimmt die <b>Amplitude</b> einer Schallwelle?', a: ['Lautstärke', 'die Lautstärke', 'wie laut es ist', 'wie laut'], alt: ['laut oder leise', 'Lautheit', 'wie laut oder leise'], c: ['Tonhöhe', 'Geschwindigkeit', 'Farbe'], falsch: { 'Tonhöhe': 'Die Tonhöhe bestimmt die Frequenz. Die Amplitude bestimmt die Lautstärke.' } },
+    { q: 'Was bestimmt die <b>Frequenz</b>?', a: ['Tonhöhe', 'die Tonhöhe', 'wie hoch oder tief ein Ton ist', 'Höhe des Tons'], alt: ['hoch oder tief', 'wie hoch der Ton ist', 'Höhe', 'hohe oder tiefe Töne'], c: ['Lautstärke', 'Geschwindigkeit', 'Farbe'], falsch: { 'Lautstärke': 'Die Lautstärke bestimmt die Amplitude. Die Frequenz bestimmt die Tonhöhe.' } },
+    { q: 'Ordne zu.', pairs: [['große Amplitude', 'laut'], ['kleine Amplitude', 'leise'], ['hohe Frequenz', 'hoher Ton'], ['tiefe Frequenz', 'tiefer Ton']] },
+    { q: 'In welcher Einheit misst man die Frequenz?', a: ['Hertz', 'Hz', 'in Hertz'], alt: ['Schwingungen pro Sekunde', '1/s'], c: ['Dezibel', 'Meter', 'Watt'], falsch: { 'Dezibel': 'Dezibel (dB) misst die Lautstärke. Die Frequenz misst man in Hertz.' } },
+    { q: 'Was gibt die Frequenz an?', c: ['wie viele Schwingungen pro Sekunde', 'wie laut ein Ton ist', 'wie weit der Schall kommt', 'wie lang ein Ton dauert'], a: 'wie viele Schwingungen pro Sekunde' },
+    { q: 'Herzfrequenz: In 20 Sekunden zählst du 27 Schläge. Wie viele Schläge sind das pro <b>Minute</b>?', a: ['81', '81 Schläge', '81 Schläge pro Minute'], alt: ['81/min', '81 pro Minute', '81 Schläge/Minute', '81 Schläge/min', '81 Schläge in der Minute', 'einundachtzig', '81 bpm', 'ca. 81', '81 Schläge pro min'], c: ['27', '54', '60'], tipp: '1 Minute = 3 × 20 Sekunden.' },
+    { q: 'Und wie viele Schläge pro <b>Sekunde</b> sind 81 Schläge pro Minute?', c: ['1,35', '1,10', '0,81', '81'], a: '1,35', tipp: '81 : 60', falsch: { '1,10': 'Nachrechnen: 81 : 60 = 1,35 (oder gleich 27 : 20 = 1,35).' }, erk: '81 : 60 = 1,35 → die Herzfrequenz ist 1,35 Hz.' },
+    { q: 'Wodurch entsteht ein <b>Ton</b>?', c: ['durch eine einzelne Sinusschwingung', 'durch viele Schwingungen durcheinander', 'durch eine heftige Luftbewegung', 'durch Licht'], a: 'durch eine einzelne Sinusschwingung' },
+    { q: 'Wodurch entsteht ein <b>Klang</b>?', c: ['durch die Überlagerung von vielen Sinusschwingungen', 'durch eine einzelne Sinusschwingung', 'durch Stille', 'durch einen Knall'], a: 'durch die Überlagerung von vielen Sinusschwingungen' },
+    { q: 'Ordne zu.', pairs: [['Stimmgabel mit 440 Hz', 'Ton'], ['Klavier', 'Klang'], ['Rauschen', 'Geräusch'], ['Donner', 'Knall']] },
+    { q: 'Ein Knall ist ein sehr ___ und ___ Geräusch mit vielen Frequenzen.', gap: ['lautes|laut|heftiges', 'kurzes|kurz|plötzliches'], frei: true },
+    { q: 'Kreuze alle Ursachen für einen <b>Knall</b> an.', m: ['Donner', 'Flugzeug schneller als der Schall (Überschallknall)', 'Peitsche', 'Schuss aus einer Waffe', 'leises Summen', 'Stimmgabel'], a: ['Donner', 'Flugzeug schneller als der Schall (Überschallknall)', 'Peitsche', 'Schuss aus einer Waffe'] },
+    { q: 'Was ist die Ursache für einen Knall?', c: ['eine kurze, extrem heftige Luftbewegung', 'eine einzelne Sinusschwingung', 'eine langsame Schwingung', 'Licht'], a: 'eine kurze, extrem heftige Luftbewegung' },
+    { q: 'Ein Klang ist periodisch – er wiederholt sich regelmäßig.', tf: true },
+  ],
+  experimente: [
+    { titel: 'Lineal-Musik: Amplitude und Frequenz', dauer: '10 Minuten', material: ['ein Lineal (am besten 30 cm, aus Kunststoff oder Metall)', 'ein Tisch'],
+      schritte: ['Das Lineal mit der Hand ganz fest auf den Tisch drücken (sonst klappert es nur) – ein Stück schaut über die Kante.', 'Das freie Ende anzupfen. Hinhören!', 'Versuch 1 (Frequenz): Mal ein langes Stück, mal ein kurzes Stück überstehen lassen.', 'Versuch 2 (Amplitude): Gleich lang lassen, aber einmal sanft und einmal stark anzupfen.'],
+      beobachte: 'Kurzes Stück = hoher Ton, langes Stück = tiefer Ton. Stark anzupfen = lauter, aber der Ton bleibt gleich hoch.', warum: 'Ein kurzes Stück schwingt schneller → höhere Frequenz → höherer Ton. Stärker anzupfen → größere Auslenkung → größere Amplitude → lauter.',
+      video: 'Perfekt für ein Video! Zeitlupe zeigt die Schwingung. Sag dazu: „Frequenz = Tonhöhe, Amplitude = Lautstärke.“' },
+    { titel: 'Wassergläser-Orgel', dauer: '15 Minuten', material: ['4–6 gleiche, dünnwandige Gläser', 'Wasser', 'ein Metalllöffel', 'Lebensmittelfarbe (wenn du magst)'],
+      schritte: ['Die Gläser verschieden hoch mit Wasser füllen – von fast leer bis fast voll.', 'Vermutung: Welches Glas klingt am höchsten?', 'Vorsichtig mit dem Löffel anschlagen.', 'Bonus: eine einfache Melodie spielen.'],
+      beobachte: 'Das Glas mit wenig Wasser klingt höher, das volle Glas tiefer.', warum: 'Beim Anschlagen schwingt die Glaswand. Das Wasser schwingt mit und macht sie schwerer → sie schwingt langsamer → niedrigere Frequenz → tieferer Ton. Achtung, Gegenteil: Bläst man über eine Flasche, klingt die volle höher – dann schwingt die Luft darin, nicht das Glas.',
+      video: 'Die Gläser von leer nach voll aufstellen, nacheinander anschlagen und am Ende eine kleine Melodie spielen.', achtung: 'Sanft anschlagen – Glas kann brechen. Keine dünnen Weingläser mit Stiel, nicht an die Tischkante stellen.' },
+    { titel: 'Töne messen mit dem Handy (App phyphox)', dauer: '20 Minuten', material: ['Handy mit der kostenlosen App „phyphox“ (von der RWTH Aachen)', 'Stimmgabel, Instrument oder deine Stimme'],
+      schritte: ['In phyphox unter „Akustik“ das „Audio-Spektrum“ öffnen.', 'Pfeife oder singe einen Ton: Welche Frequenz zeigt die App? („Audio-Autokorrelation“ zeigt die Tonhöhe direkt in Hz.)', 'Vergleiche: Pfeifen (ein Ton), Klavier/Gitarre (ein Klang) und Rascheln mit Papier (Geräusch).', 'Mit „Audio-Amplitude“ vergleichen, wo es lauter oder leiser ist (Zimmer, Staubsauger, Musik) – die dB-Zahlen sind ohne Kalibrieren nur ungefähr.'],
+      beobachte: 'Pfeifen zeigt eine einzige Spitze, ein Instrument mehrere Spitzen, Rascheln ein breites Durcheinander.', warum: 'Genau wie im Heft: Ton = eine Frequenz, Klang = viele Frequenzen (Überlagerung), Geräusch = viele Frequenzen unregelmäßig.',
+      video: 'Bildschirm filmen oder Bildschirmaufnahme machen und dazu erklären, was man sieht.' },
+  ],
+});
+
+thema('physik', {
+  id: 'ph-laerm', title: 'Lärm macht krank', icon: '🎧', gruppe: PH, aktuell: true, src: 'Heft 30.11. (Film: Terra X)',
+  desc: 'Warum zu viel Lärm die Härchen im Ohr kaputt macht.',
+  lern: [
+    { h: 'Wie der Lärm dich kaputt macht (Terra X)', html: `<p>In der Schnecke sitzen ungefähr <b>15 000 Härchen</b> (Haarzellen).</p><p>Zu viel Lärm – <b>zu lange</b> oder <b>zu laut</b> – macht die Härchen <b>kaputt</b>.</p><p>Diese Härchen <b>wachsen nicht mehr nach</b>. Es kommt zu <b>Hörschäden</b>.</p><p>Gefährlich wird es ab ca. <b>80 dB</b> (Dezibel), wenn man es lange hört.</p><div class="merke">Regel aus dem Film: <b>2 h Lärm → 2 h Pause</b> zur Erholung (Regeneration) der Ohren!</div><p class="small">Außerdem gilt: Je lauter, desto kürzer darf es sein – bei sehr lauter Musik schon nach wenigen Minuten Pause machen.</p><p class="small">Zum Vergleich: Flüstern ca. 30 dB · Gespräch ca. 60 dB · Staubsauger ca. 75 dB · laute Musik über Kopfhörer bis über 100 dB.</p>` },
+  ],
+  fragen: [
+    { q: 'Wie viele Härchen (Haarzellen) hat ungefähr ein Ohr laut Film?', c: ['ca. 15 000', 'ca. 150', 'ca. 1 500 000', 'ca. 15'], a: 'ca. 15 000' },
+    { q: 'Was macht zu viel Lärm mit den Härchen im Ohr?', c: ['Er macht sie kaputt', 'Er lässt sie wachsen', 'Er macht sie stärker', 'Gar nichts'], a: 'Er macht sie kaputt' },
+    { q: 'Kaputte Härchen im Ohr wachsen wieder nach.', tf: false, erk: 'Sie wachsen <b>nicht</b> mehr nach – es kommt zu Hörschäden.' },
+    { q: 'Wenn die Härchen kaputt sind, kommt es zu ___.', gap: ['Hörschäden|Hörschaden|Schwerhörigkeit|Gehörschäden|Hörverlust|Hörschädigung|Taubheit|Gehörschaden'] },
+    { q: 'Ab ungefähr wie vielen Dezibel wird Lärm gefährlich (wenn man ihn lange hört)?', c: ['ca. 80 dB', 'ca. 8 dB', 'ca. 30 dB', 'ca. 800 dB'], a: 'ca. 80 dB' },
+    { q: 'Wann ist Lärm schädlich? Kreuze an.', m: ['wenn er zu laut ist', 'wenn er zu lange dauert', 'nur wenn er hoch ist', 'nur in der Nacht'], a: ['wenn er zu laut ist', 'wenn er zu lange dauert'] },
+    { q: 'Regel aus dem Film: Nach 2 Stunden Lärm braucht das Ohr …', c: ['2 Stunden Pause', '5 Minuten Pause', 'noch lautere Musik', 'keine Pause'], a: '2 Stunden Pause' },
+    { q: 'In welcher Einheit misst man die Lautstärke?', a: ['Dezibel', 'dB', 'in Dezibel'], alt: ['Dezible', 'Phon'], c: ['Hertz', 'Meter', 'Lux'], falsch: { 'Hertz': 'Hertz ist die Einheit der Frequenz. Lautstärke misst man in Dezibel (dB).' } },
+  ],
+  experimente: [
+    { titel: 'Lärm-Detektiv: Wie laut ist mein Alltag?', dauer: '1 Tag', material: ['Handy mit einer Schallpegel-App oder „phyphox“ (Audio-Amplitude – zeigt dB; Werte sind nur ungefähr)'],
+      schritte: ['Miss die Lautstärke an 6 Orten: Zimmer in der Nacht, Gespräch, Klassenzimmer/Pause, Staubsauger, Straße, Musik.', 'Schreib eine Tabelle: Ort – dB – Dauer.', 'Markiere alles über 80 dB rot (die App-Werte sind nur ungefähr).', 'Überlege: Wo brauchst du eine Pause oder Gehörschutz?'],
+      beobachte: 'Manche Alltagsgeräusche kommen überraschend nah an 80 dB.', warum: 'Je größer die Amplitude, desto lauter. Über 80 dB und lange Dauer schaden den Härchen in der Schnecke – die wachsen nicht nach.',
+      video: 'Ein kurzes „Lärm-Tagebuch“: an jedem Ort 5 Sekunden filmen und den dB-Wert ins Bild halten.', achtung: 'Für die Messung nie selbst extra laut machen oder Kopfhörer laut aufdrehen! Das Handy misst – nicht dein Ohr ganz nah ran. In der Schule nur mit Erlaubnis filmen, keine Gesichter von anderen. Auf der Straße am Gehsteig bleiben.' },
+  ],
+});
+
+thema('physik', {
+  id: 'ph-licht', title: 'Licht: Watt, Lumen, Lux', icon: '💡', gruppe: PH, aktuell: true, src: 'Heft (neu begonnen)',
+  desc: 'Was die Zahlen auf einer Lampe bedeuten.',
+  lern: [
+    { h: 'Watt ist nicht Helligkeit', html: `<p><b>Watt (W)</b> gibt die <b>Leistung</b> einer Lampe an – also wie viel elektrische Energie sie pro Sekunde braucht –, <b>aber nicht, wie hell</b> sie ist.</p><p><b>Lumen (lm)</b> gibt an, <b>wie viel Licht</b> eine Lampe insgesamt abgibt.</p><p><b>Lux (lx)</b> gibt an, <b>wie hell es an einer Stelle</b> ist, z. B. auf deinem Schreibtisch.</p><div class="merke">Eine LED mit wenig Watt kann genauso hell sein wie eine alte Glühbirne mit viel Watt – darum auf die <b>Lumen</b> schauen!</div><p class="small">Im Heft ist diese Tabelle gerade erst begonnen – wenn mehr dazukommt, wird das Thema ergänzt.</p>` },
+  ],
+  fragen: [
+    { q: 'Was gibt <b>Watt</b> bei einer Lampe an?', c: ['die Leistung, aber nicht die Helligkeit', 'die Helligkeit', 'die Farbe des Lichts', 'wie lange sie hält'], a: 'die Leistung, aber nicht die Helligkeit' },
+    { q: 'Watt gibt an, wie hell eine Lampe ist.', tf: false, erk: 'Watt gibt die Leistung an – die Helligkeit nicht.' },
+    { q: 'Ordne die Einheit zu.', pairs: [['W', 'Watt'], ['lm', 'Lumen'], ['lx', 'Lux']] },
+  ],
+  experimente: [
+    { titel: 'Helligkeit messen mit dem Handy', dauer: '15 Minuten', material: ['ein Android-Handy mit „phyphox“ (auf dem iPhone gibt es diesen Lichtsensor in der App nicht)', 'verschiedene Lampen'], achtung: 'Nie in die Sonne oder direkt in eine Lampe schauen. Halogenlampen werden heiß.',
+      schritte: ['In phyphox „Licht“ öffnen – das zeigt Lux. Der Sensor sitzt oben an der Vorderseite neben der Kamera: zur Lampe richten.', 'Miss am Fenster, am Schreibtisch, unter der Deckenlampe und im dunklen Flur.', 'Halte das Handy einmal nah und einmal weit weg von der Lampe.'],
+      beobachte: 'Nah an der Lampe sind es viel mehr Lux als weit weg – doppelt so weit weg ist es nur noch etwa ein Viertel.', warum: 'Lux sagt, wie hell es an einer Stelle ist. Je weiter weg, desto mehr verteilt sich das Licht.',
+      video: 'Den Lux-Wert filmen, während du das Handy langsam von der Lampe wegbewegst.' },
+  ],
+});
+
+/* ---------- Referat-Ideen: Spannendes aus der Physik-Welt (Stand 2026 – vor dem Referat die neuesten Nachrichten nachschauen) ---------- */
+referat('physik', { id: 'ref-noise-cancelling', icon: '🎧', titel: 'Kopfhörer, die Lärm „verschlucken“', passt: 'Akustik, Amplitude, Lärm',
+  teaser: 'Wie können Kopfhörer Lärm leiser machen, indem sie selbst Schall erzeugen?',
+  punkte: ['Mikrofone im Kopfhörer hören den Lärm von außen.', 'Ein Chip erzeugt blitzschnell eine <b>Gegenwelle</b>: Wo der Lärm einen Berg hat, hat sie ein Tal.', 'Berg + Tal heben sich auf (<b>Antischall</b>) → es wird leiser.', 'Funktioniert am besten bei gleichmäßigem Brummen (Flugzeug, Zug), schlechter bei plötzlichen Geräuschen.', 'Gut für die Ohren: Man muss die Musik nicht so laut drehen (Thema 80 dB!).'],
+  demo: 'Zwei gleiche Wellen auf Papier zeichnen und eine umdrehen – übereinanderlegen zeigt, wie sie sich aufheben.', suche: 'Antischall, Active Noise Cancelling einfach erklärt' });
+referat('physik', { id: 'ref-levitation', icon: '🫧', titel: 'Schweben mit Schall – akustische Levitation', passt: 'Akustik, Schallwellen',
+  teaser: 'Forscherinnen und Forscher lassen kleine Kügelchen und Tropfen nur mit Schall in der Luft schweben!',
+  punkte: ['Lautsprecher senden sehr hohe Töne (Ultraschall), die wir nicht hören.', 'Die Wellen werden zurückgeworfen und bilden „stehende Wellen“ – wie ein Springseil, das zwei Kinder schwingen: Manche Stellen bewegen sich kaum.', 'In diesen Stellen bleiben leichte Dinge wie Styroporkügelchen hängen.', 'Nutzen: Medikamente oder Chemikalien mischen, ohne dass sie einen Behälter berühren.'],
+  demo: 'Ein Video einer akustischen Levitation zeigen (Suchbegriff unten) und mit dem Reis-Experiment vergleichen.', suche: 'akustische Levitation Experiment' });
+referat('physik', { id: 'ref-ultraschall', icon: '🦇', titel: 'Ultraschall – Töne, die wir nicht hören', passt: 'Frequenz, Hörbereich',
+  teaser: 'Fledermäuse „sehen“ mit den Ohren – und Ärzte schauen mit Schall in den Bauch.',
+  punkte: ['Menschen hören ca. 20 bis 20 000 Hz – darüber ist <b>Ultraschall</b>.', 'Die meisten Fledermäuse und Delfine schicken Ultraschall aus und hören das Echo → so finden sie Beute im Dunkeln (Echoortung).', 'Medizin: Ultraschall-Bilder vom Baby im Bauch oder vom Herzen – ohne Röntgenstrahlung.', 'Technik: Einparkhilfe im Auto, Echolot auf Schiffen.'],
+  demo: 'Echo-Spiel: mindestens 20–30 Schritte vor einer großen Hauswand (nicht auf der Straße!) laut klatschen und die Verzögerung hören.', suche: 'Echoortung Fledermaus einfach erklärt' });
+referat('physik', { id: 'ref-fusion', icon: '☀️', titel: 'Kernfusion – eine Sonne auf der Erde?', passt: 'Energie (auch Geografie!)',
+  teaser: 'Die Sonne macht Energie, indem sie winzige Teilchen verschmilzt. Kann man das auf der Erde nachbauen?',
+  punkte: ['In der Sonne verschmelzen Wasserstoff-Kerne (Kern = das winzige Innere eines Atoms) zu Helium – dabei wird riesig viel Energie frei.', 'Auf der Erde braucht man dafür über 100 Millionen Grad – heißer als die Sonne innen (ca. 15 Millionen Grad).', 'In Südfrankreich wird der große Forschungsreaktor <b>ITER</b> gebaut, an dem viele Länder mitarbeiten – erste Versuche sind erst in den 2030er-Jahren geplant.', 'Dezember 2022: Ein Labor in Kalifornien bekam erstmals mehr Energie aus der Fusion, als die Laser hineingesteckt haben. Aber: Für die Laser selbst brauchte man noch viel mehr Strom – ein Kraftwerk ist das noch lange nicht.', 'Vorteil: kein CO₂ und viel weniger gefährlicher Abfall als beim Atomkraftwerk. Nachteil: noch lange nicht fertig.'],
+  demo: 'Vergleich zeigen: Wärmekraftwerk – Atomkraftwerk – Fusion (Vor- und Nachteile, wie in Geografie).', suche: 'Kernfusion ITER für Kinder' });
+referat('physik', { id: 'ref-gravitationswellen', icon: '🌌', titel: 'Gravitationswellen – das Weltall „zittert“', passt: 'Wellen und Schwingungen',
+  teaser: 'Wenn zwei Schwarze Löcher zusammenstoßen, wackelt der Raum selbst – und wir können es messen!',
+  punkte: ['Albert Einstein hat diese Wellen 1916 vorhergesagt. Stell dir ein Trampolin vor, auf dem zwei schwere Kugeln kreisen – das Tuch wellt sich.', '2015 wurden sie zum ersten Mal gemessen (Messanlage LIGO in den USA), 2017 gab es dafür den Nobelpreis.', 'Die Messgeräte sind kilometerlang und messen Änderungen, die viel kleiner als ein Atom sind.', 'Man hat die Signale sogar in Töne umgewandelt – ein kurzes „Zirpen“ (englisch: chirp).'],
+  demo: 'Das „Zirpen“ der ersten Gravitationswelle vorspielen (Suchbegriff unten).', suche: 'Gravitationswellen Ton Chirp anhören' });
+referat('physik', { id: 'ref-webb', icon: '🔭', titel: 'Das James-Webb-Weltraumteleskop', passt: 'Licht',
+  teaser: 'Ein Teleskop mit einem Sonnenschirm so groß wie ein Tennisplatz schaut fast bis an den Anfang des Universums zurück.',
+  punkte: ['Gestartet Ende 2021, liefert seit 2022 Bilder.', 'Es kreist ca. 1,5 Millionen km von der Erde entfernt (am „Punkt L2“).', 'Es sieht <b>Infrarot</b>-Licht (Wärmestrahlung), das unsere Augen nicht sehen.', 'Sein Spiegel besteht aus 18 vergoldeten Waben; ein riesiger Sonnenschirm hält es kalt.', 'Es hat Galaxien gefunden, die nur wenige hundert Millionen Jahre nach dem Urknall leuchteten, und die Lufthüllen fremder Planeten untersucht.'],
+  demo: 'Ein echtes Webb-Bild zeigen: Infrarot ist unsichtbar – die Forscher geben jeder Infrarot-„Farbe“ eine Farbe, die wir sehen (Falschfarben).', suche: 'James Webb Teleskop Bilder für Kinder' });
+referat('physik', { id: 'ref-magnetbahn', icon: '🚄', titel: 'Magnetschwebebahn – Zug ohne Räder', passt: 'Magnetismus, Reibung',
+  teaser: 'Ein Zug, der schwebt – in Shanghai fuhr er jahrelang 431 km/h, heute 300 km/h.',
+  punkte: ['Starke Magnete lassen den Zug ein paar Zentimeter über der Schiene schweben.', 'Bei hohem Tempo kein Radkontakt → keine Rollreibung, nur der Luftwiderstand bleibt → sehr schnell und leise.', 'In Shanghai (China) fährt seit 2004 eine Magnetschwebebahn zum Flughafen.', 'In Japan wird die Chuo-Shinkansen gebaut (geplant 505 km/h, Eröffnung frühestens in den 2030er-Jahren). Ein Testzug schaffte 2015 sogar 603 km/h.'],
+  demo: 'Normale Ringmagnete auf einem Bleistift: gleiche Pole stoßen sich ab – der obere „schwebt“. Keine starken Neodym-Magnete (Finger einklemmen, gefährlich für kleine Geschwister)!', suche: 'Magnetschwebebahn einfach erklärt' });
+
+/* Leitfaden fürs Referat und fürs Experiment-Video (für alle Fächer gleich) */
+const REFERAT_TIPPS = `<p><b>Aufbau (ca. 5 Minuten):</b></p><p>1. <b>Einstieg</b> mit einer spannenden Frage oder einer kleinen Vorführung.<br>2. <b>Drei Hauptpunkte</b> – nicht mehr! Mit Bildern statt viel Text.<br>3. <b>Vorführung oder Video</b> – am besten ein eigenes Experiment.<br>4. <b>Zusammenfassung</b> in einem Satz: „Das Wichtigste ist …“<br>5. <b>Quellen</b> nennen und Fragen beantworten.</p><p><b>Tipps:</b> Stichworte auf Karteikarten statt Ablesen · vorher 2-mal vor der Familie üben · Fachwörter erklären (Amplitude, Frequenz …) · langsam sprechen und ins Publikum schauen.</p><p><b>Quellen:</b> Kinder-Seiten und Wissenssendungen (z. B. Terra X, Kinderuni, ESA Kids), das Physikbuch – und immer zwei Quellen vergleichen. Aufschreiben wie: „Terra X, ZDF, Folge …“ oder Webseite + Datum.</p><p><b>Zeit:</b> 5 Minuten ≈ Einstieg + 3 Punkte à 1 Minute + Schluss.</p>`;
+const VIDEO_DREHBUCH = ['🙋 Andere Personen nur mit Erlaubnis filmen. Das Video nur dem Lehrer geben, nicht online stellen.', '❓ Frage: Was will ich herausfinden?', '🤔 Vermutung: Was glaube ich, passiert?', '🧰 Material zeigen', '▶️ Versuch durchführen – Handy ruhig hinstellen, quer filmen, gutes Licht', '👀 Beobachtung: Was ist passiert?', '💡 Erklärung mit Fachwörtern', '✅ Ergebnis: War meine Vermutung richtig?'];
 </script>
 <script>
 /* ===== Digitale Grundbildung ===== */
@@ -1494,7 +1767,7 @@ test({ id: 'bio-test-pflanzen', fach: 'biologie', name: 'Bio-Test Pflanzen', dat
 <script>
 /* ===== Fit mit Fuxi – App-Logik (Konzept wie „Mathe mit Euli“, für alle Fächer) ===== */
 const KEY = 'fuxi.v1';
-const APP_VER = '30.11.2026 18:06';
+const APP_VER = '02.12.2026 08:26';
 const AVATARS = ['🦊', '🐱', '🐼', '🦄', '🐰', '🐯', '🐸', '🐨', '🦋', '🐬', '🌸', '⭐'];
 const TITLES = ['Wissens-Entdeckerin', 'Lern-Lehrling', 'Fakten-Sammlerin', 'Wissens-Detektivin', 'Lern-Forscherin', 'Test-Heldin', 'Wissens-Genie', 'Lern-Profi', 'Wissens-Meisterin', 'Fuxi-Legende'];
 const PRAISE = ['Super gemacht! 🌟', 'Richtig! Du bist spitze! 🎉', 'Genau so! 💪', 'Perfekt! ✨', 'Klasse, das sitzt! 🙌', 'Wow, richtig! 🚀', 'Bravo! 🦊', 'Schlau wie ein Fuchs! 🧠'];
@@ -1639,6 +1912,9 @@ function mergeStates(a, b) {
   for (const [k, d] of Object.entries(o.days)) { const x = m.days[k]; if (!x) { m.days[k] = d; continue; } ['n', 'ok', 'ok1', 'sec'].forEach(f => x[f] = Math.max(x[f] || 0, d[f] || 0)); x.goal = !!(x.goal || d.goal); }
   m.badges = [...new Set([...a.badges, ...b.badges])];
   m.notes = Object.assign({}, o.notes, n.notes);
+  const nExp = n.exp || {}, nRef = n.ref || {};
+  m.exp = Object.assign({}, o.exp || {}); for (const [k, x] of Object.entries(nExp)) { const y = m.exp[k] || {}; m.exp[k] = { done: !!(x.done || y.done), video: !!(x.video || y.video), steps: [...new Set([...(x.steps || []), ...(y.steps || [])])] }; }
+  m.ref = Object.assign({}, o.ref || {}); for (const [k, x] of Object.entries(nRef)) { const y = m.ref[k] || {}; m.ref[k] = { pick: !!(x.pick || y.pick), plan: [...new Set([...(x.plan || []), ...(y.plan || [])])] }; }
   m.fixedMids = [...new Set([...(a.fixedMids || []), ...(b.fixedMids || [])])].slice(-300);
   m.mClear = Math.max(a.mClear || 0, b.mClear || 0);
   const seen = new Set(), done = new Set(m.fixedMids);
@@ -1887,7 +2163,7 @@ function answerHTML(t) {
 function evaluate(t, box, picked) {
   const spell = FACH[THEMA[t.thema].fach].spell;
   const textRes = (input, answers) => {
-    const m = matchText(input, answers, { exakt: t.exakt, strict: t.genau, avoid: [...(t.wrong || []), ...(t.pool || []).flatMap(x => String(x).split('|')), ...(t.c || [])].filter(x => !answers.includes(x)) });
+    const m = matchText(input, answers, { exakt: t.exakt, strict: t.genau, avoid: [...(t.wrong || []), ...(t.pool || []).flatMap(x => String(x).split('|')), ...(t.c || []), ...Object.keys(t.falsch || {})].filter(x => !answers.includes(x)) });
     if (!m) return { ok: false, trap: trapFor(t, input) };
     if (m.r === 'ok') return { ok: true };
     if (m.r === 'case') return { partial: 'Fast! 👍 Schau nochmal: <b>groß oder klein</b> geschrieben?' };
@@ -2076,6 +2352,13 @@ function kursCard(fid) {
     <div class="row" style="justify-content:center">${btn}</div></div>`;
 }
 
+function expTile(e) { const x = (S.exp || {})[e.key] || {};
+  return `<button class="card exp-tile" onclick="go('experiment','${e.key}')"><div class="ric">🔬</div><div style="flex:1;text-align:left"><b>${e.titel}</b><div class="small muted">⏱️ ${e.dauer}${x.done ? ' · ✅ gemacht' : ''}${x.video ? ' · 🎬 gefilmt' : ''}</div></div><span class="small">➜</span></button>`; }
+function extrasRow(fid) {
+  const ne = EXPERIMENTE().filter(e => e.fach === fid).length, nr = REFERATE.filter(r => r.fach === fid).length; if (!ne && !nr) return '';
+  return `<div class="row" style="margin-bottom:8px">${ne ? `<button class="btn big" onclick="go('experimente','${fid}')">🔬 Experimente & Video (${ne})</button>` : ''}${nr ? `<button class="btn big" onclick="go('referate','${fid}')">🎤 Referat-Ideen (${nr})</button>` : ''}</div>`;
+}
+
 /* ---------- Ansichten ---------- */
 const fstyle = f => `--fc:${f.c};--fd:${f.d}`;
 const GRADES = [[90, 1, 'Sehr gut', '#58cc02'], [79, 2, 'Gut', '#14b8a6'], [64, 3, 'Befriedigend', '#1cb0f6'], [50, 4, 'Genügend', '#ff9600'], [0, 5, 'Nicht genügend', '#ff4b4b']];
@@ -2155,7 +2438,7 @@ const VIEWS = {
       <div class="fach-head" style="${fstyle(f)}"><div class="fi">${f.icon}</div><div style="flex:1"><h1>${f.name}</h1><div style="font-weight:800;opacity:.92">${list.length ? `${list.length} ${list.length === 1 ? 'Thema' : 'Themen'} · ${fachMastery(fid)} % gelernt` : 'noch kein Stoff'}</div></div></div>
       ${tests.map(testCard).join('')}
       ${f.kurs && list.length ? kursCard(fid) : ''}
-      ${list.length ? `<div class="row" style="margin-bottom:8px"><button class="btn go big" onclick="startFach('${fid}')">✏️ ${f.name} üben (10 Fragen)</button><button class="btn big" onclick="startCards(null,'${fid}')">🃏 Lernkarten</button><button class="btn ghost" onclick="startProbe(null,'${fid}')">📝 Probe-Test</button></div>`
+      ${list.length ? `<div class="row" style="margin-bottom:8px"><button class="btn go big" onclick="startFach('${fid}')">✏️ ${f.name} üben (10 Fragen)</button><button class="btn big" onclick="startCards(null,'${fid}')">🃏 Lernkarten</button><button class="btn ghost" onclick="startProbe(null,'${fid}')">📝 Probe-Test</button></div>${extrasRow(fid)}`
         : `<div class="say" style="margin-top:20px">${fuxi('comfort', 80)}<div class="bubble">Für ${f.name} habe ich noch keinen Lernstoff. Sobald der Stoff für den nächsten Test da ist, kannst du hier üben! 📚</div></div>`}
       ${groups.map((g, gi) => `<div class="unit" style="background:${f.c}"><div class="uic">${f.icon}</div><div><div class="ul">${f.name}</div><h2>${g || 'Themen'}</h2></div></div>
         <div class="path" style="--uc:${f.c};--ud:${f.d}">${list.filter(t => t.gruppe === g).map((t, i) => {
@@ -2176,6 +2459,7 @@ const VIEWS = {
       <div class="stat-chips"><span class="chip">${starsHTML(starsOf(id))}</span><span class="chip">✅ ${sat} von ${t.qs.length} Fragen sitzen</span>${s.seen ? `<span class="chip">🎯 ${Math.round(s.ok / s.seen * 100)} % richtig</span>` : ''}</div>
       <div class="small" style="font-weight:800;color:var(--muted)">Gelernt: ${m} %</div><div class="mbar" style="height:16px"><i style="width:${m}%"></i></div>
       <div class="row" style="margin-top:22px">${t.lern.length ? `<button class="btn ${s.lesson ? 'ghost' : 'blue'} big" onclick="go('lesson','${id}')">📖 Lernzettel${s.lesson ? ' nochmal' : ''}</button>` : ''}<button class="btn ${s.lesson || !t.lern.length ? 'go' : 'ghost'} big" onclick="startTopic('${id}')">✏️ Üben</button><button class="btn big" onclick="startCards(null,null,'${id}')">🃏 Lernkarten</button></div>
+      ${(t.experimente || []).length ? `<div class="exp-mini"><h3 style="margin:18px 0 8px">🔬 Experimente für zu Hause</h3>${t.experimente.map((e, i) => expTile(Object.assign({ key: id + '#' + i, thema: id }, e))).join('')}</div>` : ''}
       ${S.notes[id] ? `<div class="merke" style="margin-top:18px">So habe ich es erklärt:<br><i>„${esc(S.notes[id])}“</i></div>` : ''}</div>
       <div class="say" style="margin-top:18px">${fuxi('happy', 64)}<div class="bubble" style="font-weight:600"><b>So lernst du mit mir:</b> Am Anfang darfst du aus Antworten auswählen. Je besser eine Frage sitzt, desto öfter musst du die Antwort <b>selbst schreiben</b> – genau wie beim Test. Eine Frage „sitzt“, wenn du sie ${BOX_MAX}-mal hintereinander gleich richtig hast.</div></div>`;
   },
@@ -2242,6 +2526,56 @@ const VIEWS = {
       ${!STORAGE_OK && !SAVE_HANDLE ? `<div class="merke" style="text-align:left;border-color:#ffc1c1">Damit dein Fortschritt nicht verloren geht: <div class="row" style="margin-top:6px">${saveFileButtons()}</div></div>` : ''}
       <button class="btn go big wide" style="max-width:420px;margin-top:8px" onclick="go(BACK||'home',...(BACK_ARGS||[]))">Weiter</button></div>`;
     if (ratio >= .7) { confetti(180); sndWin(); }
+  },
+
+  experimente(fid) {
+    const f = FACH[fid], list = EXPERIMENTE().filter(e => e.fach === fid), done = list.filter(e => (S.exp || {})[e.key]?.done).length, vid = list.filter(e => (S.exp || {})[e.key]?.video).length;
+    app().innerHTML = `<button class="btn ghost" onclick="go('fach','${fid}')">← ${f.name}</button>
+      <div class="say" style="margin:14px 0">${fuxi('cheer', 76)}<div class="bubble"><b>Forschen wie echte Physikerinnen!</b> Such dir ein Experiment aus, mach es zu Hause und dreh ein kurzes Video für deinen Lehrer. 🎬<br><span class="small">${done} von ${list.length} gemacht · ${vid} gefilmt</span></div></div>
+      ${[...new Set(list.map(e => e.thema))].map(tid => `<h3 style="margin:18px 0 8px">${THEMA[tid].icon} ${THEMA[tid].title}</h3>${list.filter(e => e.thema === tid).map(expTile).join('')}`).join('')}
+      <div class="card" style="margin-top:20px"><h3 style="margin-top:0">🎬 So wird dein Video gut</h3><ol class="drehbuch">${VIDEO_DREHBUCH.map(x => `<li>${x}</li>`).join('')}</ol><p class="small muted">1–3 Minuten reichen. Frag deine Eltern, bevor du etwas filmst oder verschickst, und filme andere Personen nur, wenn sie einverstanden sind.</p></div>`;
+  },
+
+  experiment(key) {
+    const e = EXPERIMENTE().find(x => x.key === key); if (!e) return go('home');
+    const st = ((S.exp ||= {})[key] ||= { done: false, video: false, steps: [] }), th = THEMA[e.thema];
+    app().innerHTML = `<button class="btn ghost" onclick="go('experimente','${e.fach}')">← Alle Experimente</button>
+      <div class="card" style="margin-top:14px"><div class="slide-meta">🔬 Experiment · ${th.icon} ${th.title} · ⏱️ ${e.dauer}</div><h1 style="margin:4px 0 10px">${e.titel}</h1>
+      ${e.achtung ? `<div class="oops">⚠️ ${e.achtung}</div>` : ''}
+      <h3>🧰 Das brauchst du</h3><ul>${e.material.map(m => `<li>${m}</li>`).join('')}</ul>
+      <h3>👣 So geht's <span class="small muted">(tippe zum Abhaken)</span></h3><div class="steps">${e.schritte.map((s, i) => `<button class="step${st.steps.includes(i) ? ' on' : ''}" data-step="${i}"><span class="chk">${st.steps.includes(i) ? '✓' : i + 1}</span><span>${s}</span></button>`).join('')}</div>
+      <details class="reveal"><summary>👀 Was wirst du beobachten? (erst nach dem Versuch aufmachen!)</summary><p>${e.beobachte}</p><p><b>💡 Warum?</b> ${e.warum}</p></details>
+      <div class="merke" style="margin-top:14px">🎬 <b>Video-Tipp:</b> ${e.video}</div>
+      <details><summary class="small">Video-Drehbuch für jedes Experiment</summary><ol class="drehbuch">${VIDEO_DREHBUCH.map(x => `<li>${x}</li>`).join('')}</ol></details>
+      <div class="row" style="margin-top:18px;justify-content:center"><button class="btn ${st.done ? 'go' : ''} big" id="xdone">${st.done ? '✅ Gemacht!' : '🔬 Experiment gemacht'}</button><button class="btn ${st.video ? 'go' : ''} big" id="xvid">${st.video ? '✅ Video gedreht!' : '🎬 Video gedreht'}</button></div></div>`;
+    $$('[data-step]').forEach(b => b.onclick = () => { const i = +b.dataset.step; st.steps = st.steps.includes(i) ? st.steps.filter(x => x !== i) : [...st.steps, i]; save(); buzz(8); go('experiment', key); });
+    const reward = (k, xp, msg) => { if (st[k]) { st[k] = false; save(); return go('experiment', key); } st[k] = true; S.xp += xp; save(); toast(`${msg} <b>+${xp} XP</b>`); confetti(90); sndWin(); go('experiment', key); };
+    $('#xdone').onclick = () => reward('done', 20, '🔬 Forscherin! Experiment geschafft.');
+    $('#xvid').onclick = () => reward('video', 20, '🎬 Super – das Video freut deinen Lehrer!');
+  },
+
+  referate(fid) {
+    const f = FACH[fid], list = REFERATE.filter(r => r.fach === fid);
+    app().innerHTML = `<button class="btn ghost" onclick="go('fach','${fid}')">← ${f.name}</button>
+      <div class="say" style="margin:14px 0">${fuxi('happy', 76)}<div class="bubble"><b>Ein Referat über etwas Spannendes?</b> Hier sind Ideen aus der aktuellen ${f.name}-Welt. Such dir eine aus, die dich neugierig macht – Fuxi hilft dir beim Planen. 🎤</div></div>
+      <div class="ref-grid">${list.map(r => `<button class="card ref-tile${(S.ref || {})[r.id]?.pick ? ' on' : ''}" onclick="go('referat','${r.id}')"><div class="ric">${r.icon}</div><div><h3 style="margin:0">${r.titel}</h3><div class="small muted">passt zu: ${r.passt}</div><p class="small" style="margin:6px 0 0">${r.teaser}</p></div></button>`).join('')}</div>
+      <div class="card" style="margin-top:18px"><h3 style="margin-top:0">🎤 So baust du dein Referat auf</h3>${REFERAT_TIPPS}</div>`;
+  },
+
+  referat(id) {
+    const r = REFERATE.find(x => x.id === id); if (!r) return go('home');
+    const st = ((S.ref ||= {})[id] ||= { pick: false, plan: [] });
+    const plan = ['Thema ausgesucht und mit dem Lehrer abgesprochen', 'In 2 Quellen nachgelesen (Buch, Kinder-Wissensseite, Wissenssendung)', '3 Hauptpunkte auf Karteikarten geschrieben', 'Bilder oder eine kleine Vorführung vorbereitet', 'Einstiegsfrage überlegt', '2-mal vor der Familie geübt (ca. 5 Minuten)', 'Quellen aufgeschrieben'];
+    app().innerHTML = `<button class="btn ghost" onclick="go('referate','${r.fach}')">← Alle Ideen</button>
+      <div class="card" style="margin-top:14px"><div class="slide-meta">🎤 Referat-Idee · passt zu: ${r.passt}</div><h1 style="margin:4px 0 6px">${r.icon} ${r.titel}</h1><p><b>${r.teaser}</b></p>
+      <h3>📌 Das Wichtigste</h3><ul>${r.punkte.map(p => `<li>${p}</li>`).join('')}</ul>
+      <h3>🧪 Vorführ-Idee</h3><p>${r.demo}</p>
+      <h3>🔎 Suchbegriffe</h3><p><span class="chip">${esc(r.suche)}</span></p><p class="small muted">Stand 2026 – schau vor dem Referat nach, ob es Neuigkeiten gibt. Immer zwei Quellen vergleichen!</p>
+      <h3>✅ Mein Plan <span class="small muted">(tippe zum Abhaken)</span></h3><div class="steps">${plan.map((s, i) => `<button class="step${st.plan.includes(i) ? ' on' : ''}" data-plan="${i}"><span class="chk">${st.plan.includes(i) ? '✓' : i + 1}</span><span>${s}</span></button>`).join('')}</div>
+      <div class="row" style="margin-top:16px;justify-content:center"><button class="btn ${st.pick ? 'go' : 'blue'} big" id="rpick">${st.pick ? '⭐ Mein Referat-Thema' : '⭐ Das nehme ich!'}</button></div></div>
+      <div class="card" style="margin-top:16px"><h3 style="margin-top:0">🎤 Aufbau</h3>${REFERAT_TIPPS}</div>`;
+    $$('[data-plan]').forEach(b => b.onclick = () => { const i = +b.dataset.plan; const had = st.plan.includes(i); st.plan = had ? st.plan.filter(x => x !== i) : [...st.plan, i]; if (!had) S.xp += 5; save(); buzz(8); if (!had && st.plan.length === plan.length) { toast('🎤 Alles vorbereitet – du rockst das Referat! <b>+30 XP</b>'); S.xp += 30; save(); confetti(120); } go('referat', id); });
+    $('#rpick').onclick = () => { st.pick = !st.pick; save(); if (st.pick) toast('⭐ Gute Wahl!'); go('referat', id); };
   },
 
   cards(c) {
