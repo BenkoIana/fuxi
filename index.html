@@ -384,6 +384,7 @@ body[data-focus] main:has(.kp2){padding-bottom:250px!important}
 .tchip span{font-size:13px;color:var(--muted);font-weight:700}
 /* Eingabe für Wörter */
 .ans.text{width:min(440px,100%);text-align:left;font-size:24px}
+textarea.ans.erkl{width:100%;min-height:120px;font:inherit;font-size:19px;line-height:1.4;resize:vertical;padding:12px}
 .gapq input.ans{width:auto;min-width:110px;max-width:220px;font-size:22px;padding:4px 10px;margin:4px 2px;display:inline-block;vertical-align:baseline;box-shadow:0 3px 0 var(--line)}
 .choices.long{grid-template-columns:1fr;max-width:620px}
 .choices.long .choice{font-size:19px;text-align:left}
@@ -503,6 +504,24 @@ function lev(a, b) {
 // (Minus und Kommastellen bei Zahlen bleiben erhalten: „−15“ ≠ „15“, „225“ ≠ „22.5“)
 // Pinyin-Töne sind beim Tippen egal (nǐ hǎo = ni hao); Umlaute werden vorher zu ae/oe/ue
 const sqAns = s => deUml(noArt(normAns(s, true).toLowerCase())).normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[−–]/g, '-').replace(/\s+/g, '').replace(/(?<=[a-zß])[.\-](?=[a-zß])|\.(?=$)/g, '');
+// Erklärung prüfen: welche Stichwort-Gruppen kommen vor?
+const erklNorm = s => ' ' + deUml(normAns(s)).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/(\d)[ .'](?=\d{3}\b)/g, '$1').replace(/[^a-z0-9%]+/g, ' ').trim() + ' ';
+function erklHas(seg, stem) {
+  const st = erklNorm(stem).trim(); if (!st) return false;
+  if (seg.includes(' ' + st)) return true; // Wortanfang
+  if (st.length >= 5 && !st.includes(' ') && seg.includes(st)) return true; // auch in zusammengesetzten Wörtern (Schall-dämmung)
+  if (st.length < 6 || st.includes(' ')) return false;
+  return seg.trim().split(' ').some(w => w.length >= st.length - 1 && lev(w.slice(0, st.length), st) <= 1);
+}
+function erklHits(input, kw) {
+  const all = erklNorm(input), sents = String(plain(input)).split(/[.;!?\n]+/).map(erklNorm);
+  const lefts = kw.map(g => String(g).split('|').filter(x => x.includes('~')).map(x => erklNorm(x.split('~')[0]).trim()));
+  const at = (s, st) => { const r = []; let i = s.indexOf(' ' + st); while (i >= 0) { r.push(i); i = s.indexOf(' ' + st, i + 1); } return r; };
+  // „x~y“: y muss nach x im selben Satz stehen – bevor ein Begriff aus einer anderen Gruppe beginnt (vertauscht zählt nicht)
+  const pair = (gi, alt) => { const [x, y] = alt.split('~').map(z => erklNorm(z).trim()), stops = lefts.filter((_, k) => k !== gi).flat();
+    return sents.some(s => at(s, x).some(i => { const end = Math.min(s.length, ...stops.flatMap(st => at(s, st)).filter(j => j > i && !s.startsWith(' ' + y, j))); return erklHas(' ' + s.slice(i + 1, end) + ' ', y); })); };
+  return kw.map((g, gi) => String(g).split('|').some(alt => alt.includes('~') ? pair(gi, alt) : erklHas(all, alt)));
+}
 function matchText(input, answers, { exakt = false, strict = false, avoid = [] } = {}) {
   const raw = normAns(input, true); if (!raw) return null;
   if (/\(.*\)/.test(raw) && !answers.some(a => /\(/.test(a))) { const r = matchText(raw.replace(/\s*\([^)]*\)\s*/g, ' ').trim(), answers, { exakt, strict, avoid }); if (r) return r; }
@@ -588,6 +607,8 @@ const THEMEN = [], THEMA = {}, FRAGE = {}, TESTS_C = [];
    { q:'… ___ …', gap:[…] }        → Lückentext (eine Lücke pro ___)
    { q, order:[…] }               → in die richtige Reihenfolge bringen
    { q, pairs:[[l, r], …] }       → zuordnen
+   { q, erkl:'Musterantwort', kw:['a|b', 'c~d', …], min }  → in eigenen Worten erklären (Textfeld); jede kw-Gruppe muss vorkommen
+      (min: so viele Gruppen reichen; 'c~d' = c und d im selben Satzteil, Wortanfänge genügen, kleine Tippfehler ok)
    alt: [weitere richtige Antworten] – ändert die Frage-ID nicht, Lernstand bleibt
    immer möglich: tipp (Text/Liste), erk (Erklärung), falsch {Antwort: Hinweis}, exakt (Groß/klein zählt) */
 function thema(fid, o) {
@@ -602,6 +623,7 @@ function thema(fid, o) {
     else if (r.gap) q.kind = 'gap';
     else if (r.order) q.kind = 'order';
     else if (r.pairs) q.kind = 'match';
+    else if (r.erkl) { q.kind = 'explain'; q.a = [r.erkl]; q.min = r.min || r.kw.length; q.no = r.no || null; }
     else if (r.c && r.c.includes(r.a)) q.kind = 'choice';
     else { q.kind = 'text'; q.a = [].concat(r.a, r.alt || []); q.wrong = r.c || null; }
     add(q, q.kind + q.q + (r.a || ''));
@@ -1218,6 +1240,7 @@ thema('physik', {
     { q: 'Kreuze alle Ursachen für einen <b>Knall</b> an.', m: ['Donner', 'Flugzeug schneller als der Schall (Überschallknall)', 'Peitsche', 'Schuss aus einer Waffe', 'leises Summen', 'Stimmgabel'], a: ['Donner', 'Flugzeug schneller als der Schall (Überschallknall)', 'Peitsche', 'Schuss aus einer Waffe'] },
     { q: 'Was ist die Ursache für einen Knall?', c: ['eine kurze, extrem heftige Luftbewegung', 'eine einzelne Sinusschwingung', 'eine langsame Schwingung', 'Licht'], a: 'eine kurze, extrem heftige Luftbewegung' },
     { q: 'Ein Klang ist periodisch – er wiederholt sich regelmäßig.', tf: true },
+    { q: '✍️ Erkläre den Unterschied zwischen Amplitude und Frequenz.', erkl: 'Die Amplitude ist die größte Auslenkung der Welle und bestimmt die Lautstärke. Die Frequenz gibt an, wie viele Schwingungen pro Sekunde stattfinden, und bestimmt die Tonhöhe.', kw: ['amplitude~laut|amplitude~leise|laut~amplitude|amplitude~ausschl|amplitude~auslenk|amplitude~gross|amplitude~hoeh der welle|amplitude~wie weit', 'frequenz~tonhoeh|frequenz~hoch|frequenz~hoeh|frequenz~tief|tonhoeh~frequenz|hoch~frequenz|frequenz~schwingungen|frequenz~hertz|frequenz~hz|frequenz~wie oft|frequenz~wie viele'] },
   ],
   experimente: [
     { titel: 'Lineal-Musik: Amplitude und Frequenz', dauer: '10 Minuten', material: ['ein Lineal (am besten 30 cm, aus Kunststoff oder Metall)', 'ein Tisch'],
@@ -1239,23 +1262,192 @@ thema('physik', {
   id: 'ph-laerm', title: 'Lärm macht krank', icon: '🎧', gruppe: PH, aktuell: true, src: 'Heft 30.11. (Film: Terra X)',
   desc: 'Warum zu viel Lärm die Härchen im Ohr kaputt macht.',
   lern: [
-    { h: 'Wie der Lärm dich kaputt macht (Terra X)', html: `<p>In der Schnecke sitzen ungefähr <b>15 000 Härchen</b> (Haarzellen).</p><p>Zu viel Lärm – <b>zu lange</b> oder <b>zu laut</b> – macht die Härchen <b>kaputt</b>.</p><p>Diese Härchen <b>wachsen nicht mehr nach</b>. Es kommt zu <b>Hörschäden</b>.</p><p>Gefährlich wird es ab ca. <b>80 dB</b> (Dezibel), wenn man es lange hört.</p><div class="merke">Regel aus dem Film: <b>2 h Lärm → 2 h Pause</b> zur Erholung (Regeneration) der Ohren!</div><p class="small">Außerdem gilt: Je lauter, desto kürzer darf es sein – bei sehr lauter Musik schon nach wenigen Minuten Pause machen.</p><p class="small">Zum Vergleich: Flüstern ca. 30 dB · Gespräch ca. 60 dB · Staubsauger ca. 75 dB · laute Musik über Kopfhörer bis über 100 dB.</p>` },
+    { h: 'Wie der Lärm dich kaputt macht (Terra X)', html: `<p>In der Schnecke sitzen ungefähr <b>15 000 Härchen</b> (Haarzellen).</p><p>Zu viel Lärm – <b>zu lange</b> oder <b>zu laut</b> – macht die Härchen <b>kaputt</b>.</p><p>Diese Härchen <b>wachsen nicht mehr nach</b>. Es kommt zu <b>Hörschäden</b>.</p><p>Gefährlich wird es, wenn man es lange hört – laut Film ab ca. 80 dB, laut <b>Buch ab 85 dB</b> (das gilt für den Test).</p><div class="merke">Regel aus dem Film: <b>2 h Lärm → 2 h Pause</b> zur Erholung (Regeneration) der Ohren!</div><p class="small">Außerdem gilt: Je lauter, desto kürzer darf es sein – bei sehr lauter Musik schon nach wenigen Minuten Pause machen.</p><p class="small">Zum Vergleich: Flüstern ca. 30 dB · Gespräch ca. 60 dB · Staubsauger ca. 75 dB · laute Musik über Kopfhörer bis über 100 dB.</p>` },
   ],
   fragen: [
     { q: 'Wie viele Härchen (Haarzellen) hat ungefähr ein Ohr laut Film?', c: ['ca. 15 000', 'ca. 150', 'ca. 1 500 000', 'ca. 15'], a: 'ca. 15 000' },
     { q: 'Was macht zu viel Lärm mit den Härchen im Ohr?', c: ['Er macht sie kaputt', 'Er lässt sie wachsen', 'Er macht sie stärker', 'Gar nichts'], a: 'Er macht sie kaputt' },
     { q: 'Kaputte Härchen im Ohr wachsen wieder nach.', tf: false, erk: 'Sie wachsen <b>nicht</b> mehr nach – es kommt zu Hörschäden.' },
     { q: 'Wenn die Härchen kaputt sind, kommt es zu ___.', gap: ['Hörschäden|Hörschaden|Schwerhörigkeit|Gehörschäden|Hörverlust|Hörschädigung|Taubheit|Gehörschaden'] },
-    { q: 'Ab ungefähr wie vielen Dezibel wird Lärm gefährlich (wenn man ihn lange hört)?', c: ['ca. 80 dB', 'ca. 8 dB', 'ca. 30 dB', 'ca. 800 dB'], a: 'ca. 80 dB' },
     { q: 'Wann ist Lärm schädlich? Kreuze an.', m: ['wenn er zu laut ist', 'wenn er zu lange dauert', 'nur wenn er hoch ist', 'nur in der Nacht'], a: ['wenn er zu laut ist', 'wenn er zu lange dauert'] },
     { q: 'Regel aus dem Film: Nach 2 Stunden Lärm braucht das Ohr …', c: ['2 Stunden Pause', '5 Minuten Pause', 'noch lautere Musik', 'keine Pause'], a: '2 Stunden Pause' },
     { q: 'In welcher Einheit misst man die Lautstärke?', a: ['Dezibel', 'dB', 'in Dezibel'], alt: ['Dezible', 'Phon'], c: ['Hertz', 'Meter', 'Lux'], falsch: { 'Hertz': 'Hertz ist die Einheit der Frequenz. Lautstärke misst man in Dezibel (dB).' } },
   ],
   experimente: [
     { titel: 'Lärm-Detektiv: Wie laut ist mein Alltag?', dauer: '1 Tag', material: ['Handy mit einer Schallpegel-App oder „phyphox“ (Audio-Amplitude – zeigt dB; Werte sind nur ungefähr)'],
-      schritte: ['Miss die Lautstärke an 6 Orten: Zimmer in der Nacht, Gespräch, Klassenzimmer/Pause, Staubsauger, Straße, Musik.', 'Schreib eine Tabelle: Ort – dB – Dauer.', 'Markiere alles über 80 dB rot (die App-Werte sind nur ungefähr).', 'Überlege: Wo brauchst du eine Pause oder Gehörschutz?'],
-      beobachte: 'Manche Alltagsgeräusche kommen überraschend nah an 80 dB.', warum: 'Je größer die Amplitude, desto lauter. Über 80 dB und lange Dauer schaden den Härchen in der Schnecke – die wachsen nicht nach.',
+      schritte: ['Miss die Lautstärke an 6 Orten: Zimmer in der Nacht, Gespräch, Klassenzimmer/Pause, Staubsauger, Straße, Musik.', 'Schreib eine Tabelle: Ort – dB – Dauer.', 'Markiere alles ab 85 dB rot (die App-Werte sind nur ungefähr).', 'Überlege: Wo brauchst du eine Pause oder Gehörschutz?'],
+      beobachte: 'Manche Alltagsgeräusche kommen überraschend nah an 85 dB.', warum: 'Je größer die Amplitude, desto lauter. Ab 85 dB und lange Dauer schaden den Härchen in der Schnecke – die wachsen nicht nach.',
       video: 'Ein kurzes „Lärm-Tagebuch“: an jedem Ort 5 Sekunden filmen und den dB-Wert ins Bild halten.', achtung: 'Für die Messung nie selbst extra laut machen oder Kopfhörer laut aufdrehen! Das Handy misst – nicht dein Ohr ganz nah ran. In der Schule nur mit Erlaubnis filmen, keine Gesichter von anderen. Auf der Straße am Gehsteig bleiben.' },
+  ],
+});
+
+/* ===== Physik des Hörens – Buch S. 38–41 (Fotos 11.12.2026) · Test 22.12. ===== */
+// Schwingungsbild: n Wellen (f = Schwingungen über die ganze Breite, a = Amplitude 0..1)
+const PH_WELLE = (f, a, w = 120, h = 70, achse = false) => {
+  let d = '';
+  for (let x = 0; x <= w; x += 1) d += (x ? 'L' : 'M') + x + ',' + (h / 2 - Math.sin(x / w * f * 2 * Math.PI) * a * (h / 2 - 6)).toFixed(1);
+  const gitter = achse ? '' : Array.from({ length: 11 }, (_, i) => `<path d="M${i * 12},0V${h}" stroke="#5a6aa0" stroke-width=".5"/>`).join('') + Array.from({ length: 6 }, (_, i) => `<path d="M0,${i * 14}H${w}" stroke="#5a6aa0" stroke-width=".5"/>`).join('');
+  return `${gitter}<path d="${d}" fill="none" stroke="${achse ? '#33241a' : '#f3d76b'}" stroke-width="${achse ? 2 : 2.4}"/>`;
+};
+const PH_KASTEN = (n, f, a) => `<g transform="translate(${(n - 1) * 128 + 4},4)"><rect width="120" height="70" fill="#3b4a80" rx="4"/>${PH_WELLE(f, a)}<circle cx="60" cy="88" r="11" fill="#fff" stroke="#33241a" stroke-width="2"/><text x="60" y="93" text-anchor="middle" font-size="14" font-weight="900" fill="#33241a">${n}</text></g>`;
+// 1 hoch+laut · 2 tief+leise · 3 am lautesten · 4 sehr leise · 5 tief+laut
+const PH_SCHWINGUNGEN = `<svg viewBox="0 0 644 104" width="100%" role="img" aria-label="Fünf Schwingungen, nummeriert 1 bis 5">${PH_KASTEN(1, 5, .6)}${PH_KASTEN(2, 1.3, .3)}${PH_KASTEN(3, 2, 1)}${PH_KASTEN(4, 3, .08)}${PH_KASTEN(5, 1.2, .7)}</svg>`;
+// Zeitachse 0–3 s, f in Hz
+const PH_ZEIT = (bx, name, hz) => {
+  const w = 150, h = 80, sek = 46; let d = '';
+  for (let x = 0; x <= sek * 3.2; x += 1) d += (x ? 'L' : 'M') + (x + 6) + ',' + (h / 2 - Math.sin(x / sek * hz * 2 * Math.PI) * 30).toFixed(1);
+  const ticks = [1, 2, 3].map(s => `<path d="M${6 + s * sek},${h / 2 - 4}V${h / 2 + 4}" stroke="#33241a" stroke-width="1.5"/><text x="${6 + s * sek + 3}" y="${h / 2 + 17}" font-size="15" font-weight="700" fill="#33241a">${s}</text>`).join('');
+  return `<g transform="translate(${bx},6)"><path d="M6,2V${h - 2}M6,${h / 2}H${w + 10}" stroke="#33241a" stroke-width="1.5"/><path d="${d}" fill="none" stroke="#2a6fdb" stroke-width="2.2"/>${ticks}<text x="${w - 4}" y="${h / 2 - 6}" font-size="10" fill="#33241a">Zeit (s)</text><text x="6" y="${h + 20}" font-size="19" font-weight="900" fill="#33241a">Abbildung ${name}</text></g>`;
+};
+const PH_2HZ = `<svg viewBox="0 0 520 116" width="100%" role="img" aria-label="Drei Schwingungen A, B, C über 3 Sekunden">${PH_ZEIT(0, 'A', .5)}${PH_ZEIT(175, 'B', 2)}${PH_ZEIT(350, 'C', 1)}</svg>`;
+// Welche Schaubilder zeigen eine Schwingung?
+const PH_SCHAU = (() => {
+  const g = (bx, n, path) => `<g transform="translate(${bx},4)"><path d="M6,4V76M6,40H110" stroke="#33241a" stroke-width="1.5"/><path d="${path}" fill="none" stroke="#2a6fdb" stroke-width="2.2"/><text x="40" y="100" font-size="22" font-weight="900" fill="#33241a">${n}</text></g>`;
+  let sin1 = '', sin2 = '';
+  for (let x = 0; x <= 100; x++) { sin1 += (x ? 'L' : 'M') + (x + 6) + ',' + (40 - Math.sin(x / 100 * 1.5 * 2 * Math.PI) * 14).toFixed(1); sin2 += (x ? 'L' : 'M') + (x + 6) + ',' + (40 - Math.sin(x / 100 * 5 * 2 * Math.PI) * 22).toFixed(1); }
+  return `<svg viewBox="0 0 500 106" width="100%" role="img" aria-label="Vier Schaubilder A bis D">${g(0, 'A', sin1)}${g(125, 'B', 'M6,40L40,18L80,20L106,6')}${g(250, 'C', 'M6,10L80,70L106,30')}${g(375, 'D', sin2)}</svg>`;
+})();
+
+thema('physik', {
+  id: 'ph-hoeren-kann-ich', title: 'Hoch – tief, laut – leise', icon: '〰️', gruppe: PH, aktuell: true, src: 'Buch S. 38–39 „Das kann ich“',
+  desc: 'Schwingungen lesen: Tonhöhe, Lautstärke, Hertz, Ultraschall und die Stimmgabel.',
+  lern: [
+    { h: 'Schwingungen lesen', html: `<div>${PH_SCHWINGUNGEN}</div><p><b>Wie hoch</b> die Welle ausschlägt (Amplitude) → <b>Lautstärke</b>: hoch ausschlagen = <b>laut</b>, flach = <b>leise</b>.</p><p><b>Wie dicht</b> die Wellen sind (Frequenz) → <b>Tonhöhe</b>: viele dichte Wellen = <b>hoch</b>, wenige breite Wellen = <b>tief</b>.</p><p>Hier: <b>1</b> hoch und laut · <b>2</b> tief und leise · <b>3</b> am lautesten · <b>4</b> sehr leise · <b>5</b> tief und laut</p><div class="merke">Die Tonhöhe gibt man in <b>Hertz (Hz)</b> an.<br>Je <b>öfter</b> ein Schallsender pro Sekunde schwingt, desto <b>höher</b> ist der Ton.<br>Je <b>seltener</b> (weniger oft) er pro Sekunde schwingt, desto <b>tiefer</b> ist der Ton.</div>` },
+    { h: 'Wie viele Hertz?', html: `<div>${PH_2HZ}</div><p>Zähle, wie viele <b>ganze Schwingungen</b> (einmal rauf und runter) in <b>1 Sekunde</b> passen.</p><p><b>A</b>: eine Schwingung dauert 2 Sekunden → 0,5 Hz · <b>B</b>: 2 Schwingungen pro Sekunde → <b>2 Hz</b> · <b>C</b>: 1 Schwingung pro Sekunde → 1 Hz</p><div class="merke">1 Hertz = 1 Schwingung pro Sekunde.</div>` },
+    { h: 'Was ist eine Schwingung?', html: `<div>${PH_SCHAU}</div><p>Eine <b>Schwingung</b> ist eine Bewegung, die <b>regelmäßig hin und her</b> geht und sich <b>immer wieder wiederholt</b>. Im Schaubild geht die Linie gleichmäßig <b>über und unter</b> die Mittellinie.</p><p>Hier zeigen <b>A</b> und <b>D</b> eine Schwingung. B steigt nur an, C geht nur einmal runter und rauf – das wiederholt sich nicht.</p>` },
+    { h: 'Ultraschall', html: `<p><b>Ultraschall</b> ist Schall mit einer Frequenz über <b>20 000 Hz</b> – so hoch, dass <b>Menschen ihn nicht hören</b> können.</p><p><b>Fledermäuse</b> senden Ultraschall aus und hören das <b>Echo</b>. So können sie sich im Dunkeln <b>orientieren</b>, Hindernissen ausweichen und <b>Beute</b> (Insekten) finden. Das nennt man <b>Echoortung</b>.</p><p><b>Ultraschall in der Medizin</b>: Die Ärztin schaut mit Ultraschall in den Körper (z. B. das Baby im Bauch). Bei der <b>Ultraschalltherapie</b> (in der Physiotherapie) erwärmt und „massiert“ Ultraschall das Gewebe von innen – z. B. gegen Schmerzen und Verspannungen in Muskeln und Gelenken. Wer dort arbeitet, braucht Wissen über den Körper, Einfühlungsvermögen und Freude an der Arbeit mit Menschen.</p>` },
+    { h: 'V4 Die schwingende Stimmgabel', html: `<p>Am Anfang schwingt die Stimmgabel <b>heftig</b>, dadurch ist der Ton <b>laut</b>. Nach kurzer Zeit schwingt sie <b>schwächer</b>, dadurch wird der Ton <b>leiser</b>.</p><div class="merke">Die Stimmgabel ist der <b>Schallsender</b>. Die Luft ist der <b>Schallleiter</b>. Mein Ohr ist der <b>Schallempfänger</b>.</div>` },
+  ],
+  fragen: [
+    { q: 'In welcher Einheit wird die <b>Tonhöhe</b> angegeben?', a: ['Hertz', 'Hz', 'in Hertz'], alt: ['Schwingungen pro Sekunde'], c: ['Dezibel', 'Meter', 'Sekunden'], falsch: { 'Dezibel': 'Dezibel ist die Einheit der Lautstärke. Die Tonhöhe gibt man in Hertz an.' }, erk: 'Achtung Rechtschreibung: <b>Hertz</b> mit tz (nach Heinrich Hertz).' },
+    { q: 'Welche Schwingung passt zu welchem Ton? Ordne zu.', bild: PH_SCHWINGUNGEN, pairs: [['1', 'hoch und laut'], ['2', 'tief und leise'], ['3', 'am lautesten'], ['4', 'sehr leise'], ['5', 'tief und laut']], tipp: 'Hoher Ausschlag = laut. Dichte Wellen = hoch.' },
+    { q: 'Woran erkennst du im Schwingungsbild einen <b>lauten</b> Ton?', c: ['Die Welle schlägt weit nach oben und unten aus.', 'Die Wellen liegen ganz dicht beieinander.', 'Die Welle ist ganz flach.', 'Die Welle ist kurz.'], a: 'Die Welle schlägt weit nach oben und unten aus.' },
+    { q: 'Woran erkennst du im Schwingungsbild einen <b>hohen</b> Ton?', c: ['Die Wellen liegen ganz dicht beieinander.', 'Die Welle schlägt weit aus.', 'Die Wellen sind breit und weit auseinander.', 'Die Welle ist ganz flach.'], a: 'Die Wellen liegen ganz dicht beieinander.' },
+    { q: '„Je öfter ein Schallsender pro Sekunde schwingt, desto höher ist der Ton.“ Formuliere den Satz für einen <b>tiefen</b> Ton: Je ___ ein Schallsender pro Sekunde schwingt, desto ___ ist der Ton.', gap: ['seltener|weniger oft|weniger|langsamer|weniger häufig', 'tiefer|niedriger'] },
+    { q: 'Welche Schaubilder zeigen die <b>Schwingung</b> eines Schallsenders? Kreuze an.', bild: PH_SCHAU, m: ['A', 'B', 'C', 'D'], a: ['A', 'D'], erk: 'A und D: Die Linie geht regelmäßig über und unter die Mittellinie und wiederholt sich – das ist eine Schwingung. (Im Buch gibt es 5 Schaubilder – dort sind es A und E.)' },
+    { q: 'Woran erkennst du an einem Schaubild eine Schwingung?', c: ['weil sich die Bewegung regelmäßig hin und her wiederholt', 'weil die Linie nach oben steigt', 'weil die Linie einmal nach unten geht', 'weil es eine gerade Linie ist'], a: 'weil sich die Bewegung regelmäßig hin und her wiederholt' },
+    { q: 'Welche Abbildung zeigt eine Schwingung mit einer Frequenz von <b>2 Hertz</b>?', bild: PH_2HZ, c: ['Abbildung A', 'Abbildung B', 'Abbildung C'], a: 'Abbildung B', erk: 'Bei B passen in <b>1 Sekunde genau 2 Schwingungen</b> → 2 Hz. (A: 0,5 Hz, C: 1 Hz)' },
+    { q: 'Warum hat Abbildung B eine Frequenz von 2 Hertz?', c: ['weil in 1 Sekunde genau 2 Schwingungen sind', 'weil sie 2-mal so hoch ausschlägt', 'weil sie 2 Sekunden dauert', 'weil man 2 Wellen sieht'], a: 'weil in 1 Sekunde genau 2 Schwingungen sind' },
+    { q: '1 Hertz bedeutet …', c: ['1 Schwingung pro Sekunde', '1 Schwingung pro Minute', '1 Dezibel', '1 Meter pro Sekunde'], a: '1 Schwingung pro Sekunde' },
+    { q: 'Was ist <b>Ultraschall</b>?', c: ['Schall über 20 000 Hz, den Menschen nicht hören können', 'besonders lauter Schall', 'Schall unter 20 Hz', 'Schall im Wasser'], a: 'Schall über 20 000 Hz, den Menschen nicht hören können', falsch: { 'besonders lauter Schall': '„Ultra“ heißt hier „jenseits“: Ultraschall ist zu <b>hoch</b> für unser Ohr – nicht zu laut.' } },
+    { q: 'Ultraschall ist so hoch, dass Menschen ihn nicht hören können.', tf: true },
+    { q: '✍️ Erkläre: Was ist Ultraschall?', erkl: 'Ultraschall ist Schall mit einer Frequenz über 20 000 Hertz. Er ist so hoch, dass Menschen ihn nicht hören können.', kw: ['20000|20 khz|zu hoch|sehr hoch|so hoch|hohe|hoher|hoeher|ueber dem hoerbereich|ueber unserem hoerbereich', 'nicht hoer|hoert man nicht|hoeren wir nicht|hoeren ihn nicht|hoert ihn nicht|hoeren menschen nicht|hoert der mensch nicht|unhoerbar|nicht wahrnehm|nicht wahrgenommen|nicht mehr hoer|ausserhalb|ueber dem hoerbereich|ueber unserem hoerbereich|nur tiere|oberhalb|hoerbereich|zu hoch fuer|fuer unsere ohren|fuer menschen zu|fuer das menschliche|fuer uns zu'] },
+    { q: '✍️ Fledermäuse senden und hören Ultraschall. Erkläre, wozu.', erkl: 'Fledermäuse senden Ultraschall aus und hören das Echo. So können sie sich im Dunkeln orientieren, Hindernissen ausweichen und ihre Beute (Insekten) finden.', kw: ['echo|zurueckgeworfen|zurueckkommt|zurueck kommt|zurueckprallt|prallt|abprall|reflekt|zurueckschall|widerhall', 'orientier|beute|insekt|jag|hindernis|futter|nahrung|fressen|zurechtfind|zurecht find|ausweich|dunkel|nacht|weg find|den weg'] },
+    { q: '✍️ Abbildung B zeigt eine Schwingung mit 2 Hertz. Erkläre einer Mitschülerin, warum.', erkl: 'In einer Sekunde finden genau 2 Schwingungen statt. 2 Schwingungen pro Sekunde sind 2 Hertz.', kw: ['2 schwingungen|zwei schwingungen|2 mal|zweimal|2 wellen|zwei wellen|2 ganze|zwei ganze|2 berge|zwei berge|2 auf und ab|zwei mal|2 hin und her|2 volle|zwei volle|2 in|zwei in|halbe sekunde|0 5 s|2 stueck|2 x|2x', 'sekunde|1 s|pro s|zeitachse|bis zur 1|bis 1|hertz|hz'] },
+    { q: '✍️ Woran erkennst du, dass ein Schaubild eine Schwingung zeigt? Erkläre.', erkl: 'Die Linie geht regelmäßig auf und ab (über und unter die Mittellinie) und wiederholt sich immer wieder.', kw: ['wiederhol|regelmaessig|immer wieder|gleichmaessig|periodisch|immer gleich', 'auf und ab|hin und her|rauf und runter|auf und nieder|ueber und unter|oben und unten|hoch und runter|hoch und tief|welle|wellen|wellig|kurve|rauf|runter|zickzack'] },
+    { q: '✍️ Woran erkennst du im Schwingungsbild, ob ein Ton laut ist und ob er hoch ist? Erkläre beides.', erkl: 'Laut: Die Welle schlägt weit nach oben und unten aus (große Amplitude). Hoch: Die Wellen liegen dicht beieinander (hohe Frequenz).', kw: ['laut~ausschl|laut~hohe wellenberg|laut~hohe berg|laut~gross|laut~amplitude|laut~gross|laut~weit|laut~hoch aus|laut~hohe welle|laut~hohe wellen|laut~hoeher|laut~hoch|ausschl~laut|amplitude~laut|gross~laut', 'dicht~hoch|eng~hoch|viele~hoch|frequenz~hoch|schnell~hoch|nah~hoch|hoch~dicht|hoch~eng|hoch~viele|hoch~frequenz|hoch~schnell|hoch~nah|hoch~kurz|hoch~knapp|hoch~mehr|dicht~hoeh|eng~hoeh|viele~hoeh|frequenz~hoeh|schnell~hoeh|nah~hoeh|schmal~hoeh|schmal~hoh|hoeh~dicht|hoeh~eng|hoeh~viele|hoeh~schmal|hoh~dicht|hoh~eng|hoh~viele|hoh~schmal|hoh~nah'] },
+    { q: '✍️ Beschreibe den Versuch mit der Stimmgabel: Was passiert mit dem Ton – und warum?', erkl: 'Am Anfang schwingt die Stimmgabel heftig, darum ist der Ton laut. Dann schwingt sie schwächer und der Ton wird leiser.', kw: ['leiser|leise|verstummt|still|verklingt|klingt ab', 'schwaecher|weniger|langsamer|nachlass|hoert auf|aufhoer|ruhiger|leichter|kleiner|ausschlag|amplitude'] },
+    { q: 'Wozu senden und hören <b>Fledermäuse</b> Ultraschall?', c: ['um sich im Dunkeln zu orientieren und Beute zu finden', 'um zu singen', 'um andere Tiere zu erschrecken', 'um sich zu wärmen'], a: 'um sich im Dunkeln zu orientieren und Beute zu finden', erk: 'Das Echo verrät ihnen, wo Hindernisse und Insekten sind – <b>Echoortung</b>.' },
+    { q: 'Wie heißt es, wenn sich Fledermäuse mit dem Echo ihrer Rufe orientieren?', a: ['Echoortung', 'Echo-Ortung'], alt: ['Ortung mit Echo', 'Echoortung mit Ultraschall', 'Ortung durch Echo', 'Ortung durch das Echo', 'Ultraschallortung', 'Echo-Ortung mit Ultraschall', 'Echoortnung', 'Echolokation'], c: ['Fotosynthese', 'Winterschlaf', 'Resublimation'] },
+    { q: 'Wozu wird <b>Ultraschalltherapie</b> eingesetzt?', c: ['gegen Schmerzen und Verspannungen in Muskeln und Gelenken', 'um Knochen zu brechen', 'um besser zu hören', 'um Licht zu machen'], a: 'gegen Schmerzen und Verspannungen in Muskeln und Gelenken' },
+    { q: 'Stimmgabel: Am Anfang schwingt sie <b>heftig</b>. Wie ist der Ton?', c: ['laut', 'leise'], a: 'laut' },
+    { q: 'Nach kurzer Zeit schwingt die Stimmgabel <b>schwächer</b>. Was passiert mit dem Ton?', c: ['Er wird leiser.', 'Er wird lauter.', 'Er wird höher.'], a: 'Er wird leiser.', erk: 'Schwächer schwingen = kleinere Amplitude = leiser. Die Tonhöhe bleibt gleich.' },
+    { q: 'Ordne zu (Versuch mit der Stimmgabel).', pairs: [['Stimmgabel', 'Schallsender'], ['Luft', 'Schallleiter'], ['mein Ohr', 'Schallempfänger']] },
+    { q: 'Die Stimmgabel ist ein Schallempfänger.', tf: false, erk: 'Sie <b>sendet</b> den Schall aus → <b>Schallsender</b>. Das Ohr ist der Schallempfänger.' },
+  ],
+  experimente: [
+    { titel: 'Unheimliche Geräusche aus der Dose (V3)', dauer: '20 Minuten', material: ['eine leere, saubere Blechdose', 'eine Schnur (ca. 50 cm, Baumwolle geht gut)', 'ein Zahnstocher', 'Hammer und Nagel (oder Stechahle) – nur mit einem Erwachsenen', 'Klebeband für den Dosenrand', 'ein feuchtes Tuch'],
+      schritte: ['Ein Erwachsener schlägt mit Hammer und Nagel ein Loch in die Mitte des Dosenbodens.', 'Den Dosenrand mit Klebeband abkleben – er kann scharf sein.', 'Die Schnur durch das Loch fädeln und innen an einem halben Zahnstocher festknoten.', 'Die Dose halten (nicht fest ans Ohr drücken!). Die Schnur mit zwei Fingern oder dem feuchten Tuch einklemmen und daran entlangziehen.', 'Laut: Was musst du ändern? Probiere fester drücken und kräftiger ziehen.', 'Höher: Probiere schneller und langsamer ziehen. Was bleibt gleich?'],
+      beobachte: 'Es knarzt und quietscht unheimlich – wie ein Huhn oder eine knarrende Tür. Fester ziehen macht es meist lauter, schneller ziehen meist höher.', warum: 'Die Finger bleiben an der Schnur kurz hängen und rutschen dann ab – immer wieder. So schwingt die Schnur. Die Dose schwingt mit und macht den Ton viel lauter (sie ist ein Resonanzkörper). Kräftiger = größere Amplitude = lauter. Mehr Ruckler pro Sekunde = höhere Frequenz = höherer Ton.',
+      video: 'Erst die Dose ohne Ton zeigen, dann die Frage: „Wie wird es lauter, wie höher?“ – und beides vorführen.', achtung: 'Das Loch macht ein Erwachsener. Dosenrand abkleben. Die Dose beim Ziehen nicht direkt ans Ohr pressen – es kann sehr laut werden.' },
+    { titel: 'Die schwingende Stimmgabel (V4) – auch mit einer Essgabel', dauer: '10 Minuten', material: ['eine Stimmgabel – oder eine normale Gabel aus Metall', 'ein Glas Wasser', 'ein Holztisch'],
+      schritte: ['Stimmgabel mit dem Klöppel oder an einer Tischkante (mit einem Tuch darauf) anschlagen. Bei der Essgabel die Zinken gegen die Tischkante schlagen.', 'Hinhören: Wie verändert sich der Ton mit der Zeit?', 'Mit dem Finger ganz leicht die Zinken berühren: Was spürst du?', 'Noch einmal anschlagen und die Zinken in das Wasser tauchen.', 'Essgabel: Nach dem Anschlagen den Griff auf den Tisch stellen – was passiert mit der Lautstärke?'],
+      beobachte: 'Am Anfang laut, dann immer leiser. Die Zinken kribbeln am Finger, und das Wasser spritzt. Auf dem Tisch wird der Ton viel lauter.', warum: 'Die Zinken schwingen schnell hin und her (Schallsender). Am Anfang heftig = laut, dann schwächer = leiser. Die Luft leitet den Schall (Schallleiter) zum Ohr (Schallempfänger). Der Tisch schwingt mit und macht es lauter.',
+      video: 'Zeitlupe vom Wasserspritzen filmen! Dazu sagen: „Schall ist Schwingung.“', achtung: 'Spritzwasser vom Handy fernhalten. Nicht mit voller Kraft auf den Tisch schlagen.' },
+  ],
+});
+
+thema('physik', {
+  id: 'ph-hoerbereich', title: 'Hörbereich von Mensch und Tier', icon: '🦇', gruppe: PH, aktuell: true, src: 'Buch S. 38–40 (Seite fehlt noch – allgemeines Wissen)',
+  desc: 'Was wir hören – und was Fledermaus, Hund und Elefant hören.',
+  lern: [
+    { h: 'Was hört der Mensch?', html: `<p>Der Mensch hört Töne von ungefähr <b>20 Hz</b> (sehr tief) bis <b>20 000 Hz</b> (sehr hoch). Das ist sein <b>Hörbereich</b>.</p><p class="small">Manche Bücher schreiben 16 Hz als untere Grenze. Mit dem Alter hört man hohe Töne schlechter.</p><table class="tbl"><tr><td>unter ca. 20 Hz</td><td><b>Infraschall</b> – zu tief für uns</td></tr><tr><td>ca. 20 – 20 000 Hz</td><td><b>Hörschall</b> – das hören wir</td></tr><tr><td>über 20 000 Hz</td><td><b>Ultraschall</b> – zu hoch für uns</td></tr></table>` },
+    { h: 'Tiere hören anders', html: `<p>🦇 <b>Fledermäuse</b> und 🐬 <b>Delfine</b> hören (und rufen) <b>Ultraschall</b> – sie orientieren sich mit dem Echo.</p><p>🐕 <b>Hunde</b> und 🐈 <b>Katzen</b> hören viel <b>höhere</b> Töne als wir. Darum hört ein Hund die <b>Hundepfeife</b>, wir aber nicht.</p><p>🐘 <b>Elefanten</b> (und manche <b>Wale</b>) verständigen sich mit <b>Infraschall</b> – sehr tiefen Tönen, die wir nicht hören. Diese tiefen Töne reichen sehr weit.</p><div class="merke">Infraschall = zu tief · Ultraschall = zu hoch für den Menschen</div>` },
+  ],
+  fragen: [
+    { q: 'Welchen Hörbereich hat der Mensch ungefähr?', c: ['20 Hz bis 20 000 Hz', '0 Hz bis 100 Hz', '20 000 Hz bis 200 000 Hz', '1 Hz bis 10 Hz'], a: '20 Hz bis 20 000 Hz' },
+    { q: 'Wie heißt Schall, der für den Menschen zu <b>tief</b> ist (unter ca. 20 Hz)?', a: ['Infraschall'], alt: ['Infra-Schall', 'Infraschal'], c: ['Ultraschall', 'Hörschall', 'Überschall'], falsch: { 'Ultraschall': 'Ultraschall ist zu <b>hoch</b>. Zu tief = <b>Infra</b>schall.' } },
+    { q: 'Wie heißt Schall, der für den Menschen zu <b>hoch</b> ist (über 20 000 Hz)?', a: ['Ultraschall'], alt: ['Ultra-Schall', 'Ultraschal'], c: ['Infraschall', 'Hörschall', 'Überschall'], falsch: { 'Infraschall': 'Infraschall ist zu <b>tief</b>. Zu hoch = <b>Ultra</b>schall.' } },
+    { q: 'Ordne zu.', pairs: [['unter 20 Hz', 'Infraschall'], ['20 bis 20 000 Hz', 'Hörbereich des Menschen'], ['über 20 000 Hz', 'Ultraschall']] },
+    { q: 'Welche Tiere nutzen <b>Ultraschall</b>? Kreuze an.', m: ['Fledermaus', 'Delfin', 'Elefant', 'Regenwurm'], a: ['Fledermaus', 'Delfin'] },
+    { q: 'Welches Tier verständigt sich mit sehr tiefen Tönen (<b>Infraschall</b>)?', a: ['Elefant', 'Elefanten', 'der Elefant'], alt: ['Elephant', 'Wal', 'Wale', 'Blauwal', 'Elefanten und Wale'], c: ['Fledermaus', 'Maus', 'Hund'] },
+    { q: 'Warum hört ein Hund die Hundepfeife, wir aber nicht?', c: ['Der Hund hört höhere Töne als der Mensch.', 'Die Pfeife ist zu leise.', 'Hunde hören tiefere Töne als wir.', 'Wir haben keine Ohrmuschel.'], a: 'Der Hund hört höhere Töne als der Mensch.' },
+    { q: 'Ein Ton mit 30 000 Hz – kann ein Mensch ihn hören?', c: ['Nein, das ist Ultraschall.', 'Ja, ganz leicht.', 'Nein, das ist Infraschall.'], a: 'Nein, das ist Ultraschall.' },
+    { q: '✍️ Erkläre, warum ein Hund die Hundepfeife hört, wir aber nicht.', erkl: 'Die Hundepfeife ist so hoch, dass sie über dem Hörbereich des Menschen liegt (Ultraschall). Hunde hören höhere Töne als Menschen.', kw: ['hoeher|hohe|hoch|ultraschall|20000', 'hoerbereich|hoeren|hoert|wahrnehm|ohren'] },
+    { q: '✍️ Erkläre den Unterschied zwischen Infraschall und Ultraschall.', erkl: 'Infraschall ist zu tief für uns (unter 20 Hz), Ultraschall ist zu hoch (über 20 000 Hz). Beide können Menschen nicht hören.', kw: ['infra~tief|infra~unter|infra~niedrig|infra~wenig|tief~infra|unter~infra|niedrig~infra', 'ultra~hoch|ultra~ueber|ultra~hoeh|ultra~mehr|ultra~viel|ultra~darueber|ultra~oberhalb|hoch~ultra|ueber~ultra'], no: ['db', 'dezibel', 'laut', 'leise'], noMsg: 'Achtung: Infra- und Ultraschall haben mit der <b>Tonhöhe</b> (Frequenz, Hz) zu tun – nicht mit der Lautstärke (dB).' },
+  ],
+});
+
+thema('physik', {
+  id: 'ph-vorsicht-laerm', title: 'Vorsicht, Lärm!', icon: '🔇', gruppe: PH, aktuell: true, src: 'Buch S. 40–41',
+  desc: 'Dezibel, Hörschwelle, Schmerzschwelle, Lärm, Lärmschäden und Lärmschutz.',
+  lern: [
+    { h: 'Was ist laut?', html: `<p><b>Lautstärke</b> ist eine <b>Empfindung</b> – das Ohr ist der <b>Schallempfänger</b>. Jeder versteht unter „laut“ etwas anderes. Damit man Lautstärken trotzdem vergleichen kann, gibt es die Einheit <b>Dezibel (dB)</b>.</p><p><b>Hörschwelle</b>: die Lautstärke, die man gerade noch hört → <b>0 dB</b>.<br><b>Schmerzschwelle</b>: ab hier tut es weh und kann zu Hörschäden führen → ca. <b>130 dB</b> (z. B. Flugzeugstart).</p><div class="merke">Die Lautstärke wird in <b>Dezibel (dB)</b> gemessen.</div>` },
+    { h: 'So viel Dezibel (B2)', html: `<table class="tbl"><tr><td>30 dB</td><td>🍃 Blätterrauschen</td></tr><tr><td>40 dB</td><td>🏠 Zimmerlautstärke</td></tr><tr><td>60 dB</td><td>💬 normales Gespräch</td></tr><tr><td>70 dB</td><td>🖨️ Drucker</td></tr><tr><td>75 dB</td><td>🧹 Staubsauger</td></tr><tr><td>80–89 dB</td><td>⚠️ Rasenmäher</td></tr><tr><td>90–95 dB</td><td>🚆 Zug</td></tr><tr><td>96–100 dB</td><td>🔊 Musikanlage</td></tr><tr><td>101–105 dB</td><td>🪩 Disco</td></tr><tr><td>106–115 dB</td><td>🪚 Kettensäge</td></tr><tr><td>120 dB</td><td>Presslufthammer (ganz nah)</td></tr><tr><td>130 dB</td><td>✈️ Flugzeugstart – Schmerzschwelle</td></tr><tr><td>140 dB</td><td>🔫 Schuss</td></tr></table><div class="merke">„Doppelt so viel dB“ heißt <b>nicht</b> „doppelt so laut“! Gespräch 60 dB, Presslufthammer 120 dB – der Presslufthammer klingt nicht doppelt, sondern <b>um ein Vielfaches</b> lauter.</div>` },
+    { h: 'Was ist Lärm?', html: `<p><b>Lärm</b> ist <b>lauter und unangenehmer Schall</b>.</p><p>Lärm hängt nicht nur von der Lautstärke ab. Auch die <b>Stimmung</b>, die <b>Umgebung</b> und die <b>Uhrzeit</b> spielen eine Rolle. Sogar leise Geräusche – wie das <b>Ticken einer Uhr</b> – können als Lärm stören. Die Lieblingsmusik dagegen stört uns oft nicht, auch wenn sie laut ist.</p><div class="merke">Lärm hängt von der <b>Lautstärke</b> und der <b>eigenen Empfindung</b> ab.</div><p>Beim Lernen soll es leise sein, weil Lärm die <b>Konzentration</b> stört.</p>` },
+    { h: 'Kann Schall das Gehör schädigen?', html: `<p><b>Ja!</b> Laute Musik (<b>85–120 dB</b>) macht Spaß, kann aber auf Dauer das Gehör schädigen.</p><p>Lärm kann zu <b>Unwohlsein</b>, <b>Konzentrationsstörungen</b>, <b>Schlafstörungen</b> und <b>Gehörschäden</b> führen. Manchmal kann eine Ärztin oder ein Arzt die Schädigung <b>nicht mehr heilen</b>.</p><div class="merke">Lautstärken ab <b>85 dB</b> können bei <b>regelmäßiger</b> Einwirkung Schäden am Gehör bewirken.</div><p><b>Was passiert im Ohr?</b> In der <b>Schnecke</b> (Innenohr) werden die feinen <b>Härchen</b> (Haarzellen) kaputt – und sie <b>wachsen nicht nach</b>.</p><p><b>Hörsturz</b>: Man hört plötzlich – meist auf <b>einem</b> Ohr – viel schlechter oder fast nichts mehr, oft mit Druck im Ohr oder <b>Ohrgeräuschen</b> (Pfeifen, Rauschen = <b>Tinnitus</b>). Die Ursache ist oft unklar (z. B. Stress). Dann sofort zum Arzt!</p><p class="small">Im Terra-X-Film hieß es „ab ca. 80 dB“. Für den Test gilt das Buch: <b>ab 85 dB</b>.</p>` },
+    { h: 'Kopfhörer, Ear-Pods und Co.', html: `<p>Wir drehen Kopfhörer oft <b>zu laut</b> auf, weil wir den Straßenlärm übertönen wollen. Außerdem <b>gewöhnt sich das Ohr</b> an eine Lautstärke – dann kommt sie uns plötzlich zu leise vor.</p><p><b>Noise-Cancelling-Kopfhörer</b> schirmen den Lärm von außen ab, dadurch reicht eine <b>geringere Lautstärke</b>. Der Gewöhnungseffekt bleibt aber! Zu laut eingestellte Kopfhörer schädigen das Gehör genauso wie andere Lärmquellen.</p><p>Viele Handys haben eine Funktion, die vor zu lautem und zu langem Hören warnt (in den Einstellungen bei „Töne“ bzw. „Ton und Vibration“ / „Lautstärke“).</p>` },
+    { h: 'Wie kann man Lärm vermeiden?', html: `<p>🛣️ <b>Lärmschutzwände</b> neben Autobahnen schützen die Menschen, die nahe wohnen.<br>🦺 Bei der Arbeit hilft ein <b>Hörschutz</b>.<br>🏠 Räume kann man mit <b>Schalldämmung</b> isolieren, damit Lärm nicht nach außen dringt (darum klebt der Streamer „Eierkartons“ an die Wand).</p><p>Die Augen können wir schließen, die Ohren nicht! Darum sind <b>Ruhepausen</b> so wichtig: Bei wenig Lärm kann das Ohr durch die <b>Durchblutung</b> wieder „Energie tanken“.</p><p><b>Du kannst helfen:</b> Fernseher und Musik nur auf <b>Zimmerlautstärke (40 dB)</b>, Ruhezeiten einhalten, Rücksicht auf andere nehmen.</p><div class="merke">Lärm kann die Gesundheit beeinträchtigen. Schäden können durch <b>Lärmschutz</b>, <b>Lärmvermeidung</b> und <b>Ruhepausen</b> verringert werden.</div>` },
+  ],
+  fragen: [
+    { q: 'In welcher Einheit wird die <b>Lautstärke</b> gemessen?', a: ['Dezibel', 'dB', 'in Dezibel'], alt: ['Dezible', 'Decibel'], c: ['Hertz', 'Meter', 'Watt'], falsch: { 'Hertz': 'Hertz ist die Einheit der Tonhöhe (Frequenz). Lautstärke: Dezibel.' } },
+    { q: 'Lautstärke ist eine ___, die von unserem Ohr wahrgenommen wird.', gap: ['Empfindung|Wahrnehmung|Gefühl'] },
+    { q: 'Wie nennt man die Lautstärke, die man <b>gerade noch hören</b> kann?', a: ['Hörschwelle', 'die Hörschwelle'], alt: ['Hörschwelle bei 0 dB', 'Hörgrenze', 'Hörschwele'], c: ['Schmerzschwelle', 'Hörbereich', 'Hörsturz'], falsch: { 'Schmerzschwelle': 'Die Schmerzschwelle ist das andere Ende: so laut, dass es wehtut. Gerade noch hörbar = <b>Hörschwelle</b>.' } },
+    { q: 'Bei wie viel Dezibel liegt die <b>Hörschwelle</b>?', a: ['0 dB', '0', '0 Dezibel', 'null', 'null Dezibel', 'bei 0 dB'], c: ['30 dB', '60 dB', '130 dB'] },
+    { q: 'Wie nennt man die Lautstärke, ab der es <b>wehtut</b>?', a: ['Schmerzschwelle', 'die Schmerzschwelle'], alt: ['Schmerzgrenze', 'Schmerzschwele'], c: ['Hörschwelle', 'Hörbereich', 'Lärmschutz'], falsch: { 'Hörschwelle': 'Die Hörschwelle ist das, was man gerade noch hört (0 dB). Wenn es wehtut = <b>Schmerzschwelle</b>.' } },
+    { q: 'Bei wie viel Dezibel liegt ungefähr die <b>Schmerzschwelle</b>?', a: ['130 dB', '130', 'ca. 130 dB', '130 Dezibel', 'bei 130 dB', 'ungefähr 130 dB', 'etwa 130 dB', 'ca. 130'], c: ['60 dB', '0 dB', '1300 dB'] },
+    { q: 'Ordne zu.', pairs: [['Hörschwelle', '0 dB'], ['Zimmerlautstärke', '40 dB'], ['normales Gespräch', '60 dB'], ['Schmerzschwelle', 'ca. 130 dB']] },
+    { q: 'Ordne die Geräusche von <b>leise</b> nach <b>laut</b>.', order: ['Blätterrauschen', 'Gespräch', 'Staubsauger', 'Flugzeugstart'] },
+    { q: 'Welche Schallquellen liegen im Bereich von etwa <b>130 dB</b> oder darüber? Kreuze an.', m: ['Flugzeugstart', 'Schuss', 'Blätterrauschen', 'normales Gespräch', 'Drucker'], a: ['Flugzeugstart', 'Schuss'] },
+    { q: 'Ein Presslufthammer (120 dB) hat doppelt so viele dB wie ein Gespräch (60 dB). Ist er dann <b>doppelt</b> so laut?', c: ['Nein, er klingt um ein Vielfaches lauter.', 'Ja, genau doppelt so laut.', 'Nein, er ist gleich laut.', 'Nein, er ist leiser.'], a: 'Nein, er klingt um ein Vielfaches lauter.' },
+    { q: '„Doppelt so viel dB“ heißt „doppelt so laut“.', tf: false, erk: 'Nein – 120 dB klingen nicht doppelt, sondern <b>um ein Vielfaches</b> lauter als 60 dB.' },
+    { q: 'Wie nennt man <b>lauten und unangenehmen</b> Schall?', a: ['Lärm', 'der Lärm'], alt: ['Krach'], c: ['Klang', 'Ton', 'Echo'] },
+    { q: 'Ob wir etwas als Lärm empfinden, hängt laut Buch von vielem ab. Kreuze <b>alles</b> an, was im Buch steht.', m: ['von der Lautstärke', 'von der eigenen Empfindung', 'von der Uhrzeit', 'von der Stimmung', 'von der Umgebung', 'von der Farbe der Schallquelle'], a: ['von der Lautstärke', 'von der eigenen Empfindung', 'von der Uhrzeit', 'von der Stimmung', 'von der Umgebung'], erk: 'Merksatz: Lärm hängt von der <b>Lautstärke</b> und der eigenen <b>Empfindung</b> ab. Zur Empfindung gehören Stimmung, Umgebung und Uhrzeit.' },
+    { q: 'Auch leise Geräusche – wie das Ticken einer Uhr – können als Lärm empfunden werden.', tf: true },
+    { q: 'Lärm hängt von der ___ und der eigenen ___ ab.', gap: ['Lautstärke', 'Empfindung|Wahrnehmung'], falsch: { 'Stimmung': 'Die Stimmung gehört zur Empfindung dazu – im Merksatz steht aber <b>Empfindung</b>.', 'Stimmungslage': 'Die Stimmung gehört zur Empfindung dazu – im Merksatz steht aber <b>Empfindung</b>.' } },
+    { q: 'Warum ist es wichtig, dass es beim Lernen leise ist?', c: ['Lärm stört die Konzentration.', 'Sonst wird das Heft nass.', 'Leise ist es immer dunkel.', 'Lärm macht schneller.'], a: 'Lärm stört die Konzentration.' },
+    { q: 'Ab wie vielen Dezibel können laut Buch bei <b>regelmäßiger</b> Einwirkung Schäden am Gehör entstehen?', a: ['85 dB', '85', 'ab 85 dB', 'ab 85', '85 Dezibel', 'ab 85 Dezibel'], c: ['40 dB', '8 dB', '850 dB'], falsch: { '40 dB': '40 dB ist Zimmerlautstärke – ungefährlich. Gefährlich wird es ab 85 dB.', '80 dB': 'Im Film hieß es ca. 80 dB – im Buch (und im Test) steht <b>85 dB</b>.', 'ab 80 dB': 'Im Film hieß es ca. 80 dB – im Buch (und im Test) steht <b>85 dB</b>.' } },
+    { q: 'Wie laut ist laute Musik laut Buch ungefähr?', c: ['85–120 dB', '30–40 dB', '0–10 dB', '200–300 dB'], a: '85–120 dB' },
+    { q: 'Welche Auswirkungen kann Lärm haben? Kreuze an.', m: ['Unwohlsein', 'Konzentrationsstörungen', 'Schlafstörungen', 'Gehörschäden', 'bessere Noten', 'schärfere Augen'], a: ['Unwohlsein', 'Konzentrationsstörungen', 'Schlafstörungen', 'Gehörschäden'] },
+    { q: 'Was kann bei zu viel Lärm im Ohr passieren?', c: ['Die Härchen in der Schnecke gehen kaputt und wachsen nicht nach.', 'Das Ohr wächst.', 'Die Ohrmuschel fällt ab.', 'Gar nichts, das Ohr gewöhnt sich.'], a: 'Die Härchen in der Schnecke gehen kaputt und wachsen nicht nach.' },
+    { q: 'Ein Gehörschaden kann immer vom Arzt geheilt werden.', tf: false, erk: 'Manchmal kann die Ärztin oder der Arzt die Schädigung <b>nicht mehr heilen</b>.' },
+    { q: 'Was ist ein <b>Hörsturz</b>?', c: ['plötzlich viel schlechter hören, meist auf einem Ohr', 'wenn man vom Stuhl fällt', 'wenn ein Ton ganz hoch ist', 'die Grenze, ab der es wehtut'], a: 'plötzlich viel schlechter hören, meist auf einem Ohr', erk: 'Oft mit Druckgefühl oder Ohrgeräuschen (Tinnitus) – dann sofort zum Arzt.' },
+    { q: 'Warum drehen viele Kopfhörer zu laut auf? Kreuze an.', m: ['um den Straßenlärm zu übertönen', 'weil sich das Ohr an die Lautstärke gewöhnt', 'weil Kopfhörer keinen Ton haben', 'damit die Batterie hält'], a: ['um den Straßenlärm zu übertönen', 'weil sich das Ohr an die Lautstärke gewöhnt'] },
+    { q: 'Was machen <b>Noise-Cancelling</b>-Kopfhörer?', c: ['Sie schirmen den Lärm von außen ab – so reicht eine geringere Lautstärke.', 'Sie machen die Musik lauter.', 'Sie schützen bei jeder Lautstärke das Gehör.', 'Sie messen die Frequenz.'], a: 'Sie schirmen den Lärm von außen ab – so reicht eine geringere Lautstärke.', falsch: { 'Sie schützen bei jeder Lautstärke das Gehör.': 'Nein! Zu laut eingestellt schaden auch sie dem Gehör – der Gewöhnungseffekt bleibt.' } },
+    { q: 'Zu laut eingestellte Noise-Cancelling-Kopfhörer schaden dem Gehör nicht.', tf: false, erk: 'Doch – zu laut eingestellte Kopfhörer schädigen das Gehör genauso wie andere Lärmquellen.' },
+    { q: 'Was hilft gegen Lärm und Lärmschäden? Kreuze an.', m: ['Lärmschutzwände an der Autobahn', 'Hörschutz bei der Arbeit', 'Schalldämmung in Räumen', 'Ruhepausen für die Ohren', 'Kopfhörer ganz laut drehen'], a: ['Lärmschutzwände an der Autobahn', 'Hörschutz bei der Arbeit', 'Schalldämmung in Räumen', 'Ruhepausen für die Ohren'] },
+    { q: 'Wozu stehen neben Autobahnen <b>Lärmschutzwände</b>?', c: ['um die Menschen, die nahe wohnen, vor Lärm zu schützen', 'damit die Autos schneller fahren', 'gegen den Regen', 'als Werbefläche'], a: 'um die Menschen, die nahe wohnen, vor Lärm zu schützen' },
+    { q: 'Ordne zu: Wo hilft was gegen Lärm?', pairs: [['Autobahn', 'Lärmschutzwand'], ['Arbeit mit lauten Maschinen', 'Hörschutz'], ['Tonstudio des Streamers', 'Schalldämmung'], ['nach lautem Lärm', 'Ruhepause']] },
+    { q: 'Wozu hat der Streamer „Eierkartons“ an die Wand geklebt?', c: ['Sie sollen den Schall schlucken (dämpfen).', 'Als Dekoration zu Ostern.', 'Damit die Wand wärmer wird.', 'Damit das Licht heller wird.'], a: 'Sie sollen den Schall schlucken (dämpfen).', erk: 'Sie sollen Schall schlucken, damit es weniger hallt und die Aufnahme besser klingt. (Eierkartons helfen in Wahrheit nur wenig – Profis nehmen Akustik-Schaumstoff.)' },
+    { q: 'Warum sind <b>Ruhepausen</b> für die Ohren so wichtig?', c: ['Die Ohren kann man nicht schließen – in der Ruhe tankt das Ohr durch die Durchblutung neue Energie.', 'Damit die Ohren wachsen.', 'Weil man in der Pause besser hört.', 'Weil Ohren müde Augen bekommen.'], a: 'Die Ohren kann man nicht schließen – in der Ruhe tankt das Ohr durch die Durchblutung neue Energie.' },
+    { q: 'Die Augen können wir schließen, die ___ nicht.', gap: ['Ohren|Ohr'] },
+    { q: 'Viele Handys können warnen, wenn man zu laut oder zu lange mit Kopfhörern hört.', tf: true, erk: 'Schau in den Einstellungen bei „Töne“ / „Ton und Vibration“ nach.' },
+    { q: 'Ordne die Lautstärke zu (Bild B2).', pairs: [['Staubsauger', '75 dB'], ['Rasenmäher', '80–89 dB'], ['Disco', '101–105 dB'], ['Flugzeugstart', '130 dB']] },
+    { q: '✍️ Wie kannst <b>du selbst</b> helfen, Lärm zu vermeiden? Nenne zwei Dinge.', erkl: 'Fernseher und Musik nur auf Zimmerlautstärke (40 dB) stellen, Ruhezeiten einhalten und Rücksicht auf die Mitmenschen nehmen.', kw: ['zimmerlautstaerke|40|leiser|leise|nicht so laut|nicht zu laut|runter dreh|abdreh|ausschalt|ausmach', 'ruhezeit|ruecksicht|nachbar|mitmensch|andere|nachts|mittagsruhe', 'kopfhoerer|pause|ruhe'], min: 2 },
+    { q: 'Auf welche Lautstärke sollst du Fernseher und Musik stellen?', c: ['Zimmerlautstärke (40 dB)', 'Disco-Lautstärke (100 dB)', 'Schmerzschwelle (130 dB)', 'so laut wie möglich'], a: 'Zimmerlautstärke (40 dB)' },
+    { q: 'Lärm kann die Gesundheit beeinträchtigen. Schäden können durch ___, Lärmvermeidung und ___ verringert werden.', gap: ['Lärmschutz|Hörschutz|Lärmschutzwände|Schallschutz', 'Ruhepausen|Pausen|Ruhepause|Ruhezeiten|Ruhe'] },
+    { q: '✍️ Erkläre die Begriffe Hörschwelle und Schmerzschwelle.', erkl: 'Die Hörschwelle ist die Lautstärke, die man gerade noch hören kann (0 dB). Die Schmerzschwelle ist die Lautstärke, ab der es wehtut (ca. 130 dB).', kw: ['gerade noch|leisest|noch hoeren|noch hoerbar|noch hoert|hoerschwelle~0|hoerschwelle~null|anfaengt zu hoeren|anfangen zu hoeren|ganz leise|fast nicht|untere grenze|nichts mehr|untere', 'weh|schmerzen|schmerzt|verletz|kaputt|schmerzschwelle~130|obere grenze'] },
+    { q: '✍️ Was ist Lärm? Erkläre.', erkl: 'Lärm ist lauter und unangenehmer Schall. Ob etwas Lärm ist, hängt von der Lautstärke und der eigenen Empfindung ab.', kw: ['laut|schall|geraeusch|krach|toene', 'unangenehm|stoer|nerv|empfind|nicht schoen|nicht mag|schmerz|schlecht|ungewollt|nicht hoeren will|nicht hoeren moechte'] },
+    { q: '✍️ Ein Presslufthammer hat 120 dB, ein Gespräch 60 dB. Ist der Presslufthammer doppelt so laut? Erkläre.', erkl: 'Nein. Doppelt so viel dB heißt nicht doppelt so laut – der Presslufthammer klingt um ein Vielfaches lauter.', kw: ['nein|nicht doppelt|kein doppelt|stimmt nicht|falsch', 'vielfach|viel lauter|viel viel|mehrfach|mehrmals|um einiges|noch lauter|viel mehr|mehr als doppelt|sehr viel|vielmals|x mal|mal lauter|viele mal|vielmal'] },
+    { q: '✍️ Ab wann kann Lärm das Gehör schädigen? Erkläre.', erkl: 'Lautstärken ab 85 dB können das Gehör schädigen, wenn man sie regelmäßig oder lange hört.', kw: ['85', 'regelmaessig|lange|oft|dauer|immer wieder|haeufig|laenger|stunden|jeden tag|taeglich'] },
+    { q: '✍️ Welche Folgen kann Lärm haben? Nenne mindestens drei.', erkl: 'Lärm kann zu Unwohlsein, Konzentrationsstörungen, Schlafstörungen und Gehörschäden führen.', kw: ['unwohl|uebel|schlecht fuehl|kopfweh|kopfschmerz|stress|krank|nervoes|gereizt', 'konzentr|ablenk', 'schlaf|einschlaf', 'gehoer|hoerschad|hoerschaed|schwerhoer|taub|hoersturz|tinnitus|ohr|hoeren'], min: 3 },
+    { q: '✍️ Was kann bei zu viel Lärm im Ohr passieren? Erkläre.', erkl: 'In der Schnecke im Innenohr gehen die feinen Härchen (Haarzellen) kaputt. Sie wachsen nicht mehr nach – man hört schlechter, es entsteht ein Hörschaden.', kw: ['haerchen|haarzell|haare|haar|sinneszell|haarsinne', 'kaputt|zerstoer|beschaed|absterb|sterben|stirbt|knick|abbrech|brechen|geschaedigt|verletz|schaden|schaedig', 'wachsen nicht|nicht nach|nicht mehr nach|nicht heil|fuer immer|fuer immer|dauerhaft|nicht mehr|schlechter|hoerschad|hoerschaed|taub|schwerhoer|tinnitus'], min: 2 },
+    { q: '✍️ Was ist ein Hörsturz?', erkl: 'Bei einem Hörsturz hört man plötzlich – meist auf einem Ohr – viel schlechter oder fast nichts mehr. Dann muss man sofort zum Arzt.', kw: ['ploetzlich|auf einmal|schnell|unerwartet|von einer sekunde|moment|von jetzt auf', 'schlecht|nichts|weniger|nicht mehr|taub|hoerverlust|kaum|ausfall|faellt aus|verlust'] },
+    { q: '✍️ Warum drehen viele ihre Kopfhörer zu laut auf? Erkläre zwei Gründe.', erkl: 'Man will die Umgebungsgeräusche wie den Straßenlärm übertönen. Außerdem gewöhnt sich das Ohr an die Lautstärke – dann kommt sie einem zu leise vor.', kw: ['uebertoen|strassenlaerm|umgebung|laerm|draussen|verkehr|andere geraeusche|geraeusche|autos|nicht hoeren|lauter als', 'gewoehn|gewohnt|zu leise|nach einer weile|mit der zeit|nach einiger zeit|leiser vor'] },
+    { q: '✍️ Wie helfen Noise-Cancelling-Kopfhörer – und warum muss man trotzdem aufpassen?', erkl: 'Sie schirmen den Lärm von außen ab, darum reicht eine geringere Lautstärke. Aber zu laut eingestellt schaden sie dem Gehör genauso.', kw: ['abschirm|schirm|aussen|draussen|umgebung|blockier|filter|ausblend|schluck|gegenschall|nicht hoer|abhalt|unterdrueck|weg', 'leiser|geringer|weniger laut|nicht so laut|niedriger|weniger lautstaerke', 'zu laut|schad|schaed|gewoehn|kaputt|trotzdem laut|genauso'], min: 2 },
+    { q: '✍️ Wie kann man Lärm vermeiden? Nenne drei Möglichkeiten.', erkl: 'Lärmschutzwände an der Autobahn, Hörschutz bei der Arbeit, Schalldämmung in Räumen und Ruhepausen für die Ohren.', kw: ['laermschutzwand|laermschutzwaend|schutzwand|schutzwaend|wand|waende|mauer', 'hoerschutz|gehoerschutz|ohrstoepsel|ohropax|kapsel|ohrenschuetz|ohrschutz|stoepsel|schutz fuer die ohren', 'daemm|daemung|isolier|eierkarton|schaumstoff', 'pause|ruhe', 'leiser|zimmerlautstaerke|40|ausschalt|abdreh|leise|weniger laut|nicht so laut|ruecksicht|noise'], min: 3 },
+    { q: '✍️ Warum sind Ruhepausen für die Ohren so wichtig?', erkl: 'Die Ohren kann man nicht schließen wie die Augen. In einer Ruhepause kann sich das Ohr durch die Durchblutung erholen und wieder Energie tanken.', kw: ['nicht schliess|nicht zu mach|nicht zumach|immer hoer|immer offen|nicht verschliess|augen kann man|nicht abschalt|nicht ausschalt|immer an', 'erhol|energie|durchblut|ausruh|regener|tank|entspann|heil|ruhe'], min: 1 },
+    { q: '✍️ Warum soll es beim Lernen leise sein? Erkläre.', erkl: 'Lärm stört die Konzentration. In der Ruhe kann man sich besser konzentrieren und merkt sich mehr.', kw: ['konzentr|ablenk|stoer|denken|aufpass|merken|merkt|fokus|nachdenk'] },
+  ],
+  experimente: [
+    { titel: 'Absolute Stille (V5)', dauer: '5 Minuten', material: ['eine Stoppuhr (Handy)', 'Familie oder Freunde'],
+      schritte: ['Alle setzen sich hin. Stoppuhr auf 30 Sekunden.', 'Ganz still sein – kein Wort, kein Rascheln.', 'Wie viele Versuche braucht ihr, bis es klappt?', 'Danach: Was habt ihr in der Stille trotzdem gehört? Wie hat sich die Stille angefühlt?', 'Bonus: Schafft ihr 1 Minute?'],
+      beobachte: 'Ganz still ist es fast nie – man hört plötzlich den Kühlschrank, die Uhr, Autos draußen oder den eigenen Atem.', warum: 'Unsere Ohren kann man nicht schließen, sie hören immer. Im Alltag fallen leise Geräusche nicht auf – erst in der Stille merkt man sie. Stille ist eine Ruhepause für die Ohren.',
+      video: 'Kurz und lustig: Stoppuhr ins Bild, alle schauen ernst – und am Ende erzählt jeder, was er gehört hat.' },
+    { titel: 'Lärmschutz-Test: Welches Material schluckt Schall am besten?', dauer: '30 Minuten', material: ['ein Schuhkarton', 'ein Handy, das einen Ton spielt (Wecker, gleiche Lautstärke!)', 'ein zweites Handy mit „phyphox“ (Audio-Amplitude) – oder nur deine Ohren', 'Materialien: Zeitungspapier, Handtuch, Eierkartons, Wolle/Pullover, Alufolie'],
+      schritte: ['Das Ton-Handy in den Karton legen, Deckel drauf. Lautstärke messen oder hinhören – immer im gleichen Abstand (z. B. 1 m).', 'Vermutung aufschreiben: Welches Material dämmt am besten?', 'Den Karton nacheinander innen mit jedem Material auslegen und das Handy einpacken. Jedes Mal gleich messen.', 'Tabelle: Material – dB (oder: laut / mittel / leise).', 'Sieger küren!'],
+      beobachte: 'Weiche, dicke Materialien (Handtuch, Pullover) machen es am leisesten. Alufolie und Zeitung helfen kaum. Eierkartons helfen ein bisschen.', warum: 'Weiche Stoffe mit vielen Luftlöchern schlucken den Schall – die Schwingung wird in den Fasern „verbraucht“. Harte, glatte Flächen werfen den Schall zurück. So funktionieren Schalldämmung und Hörschutz.',
+      video: 'Wie eine Sendung: „Welches Material gewinnt?“ – jedes Mal den dB-Wert ins Bild halten und am Ende die Rangliste zeigen.', achtung: 'Ton nicht zu laut einstellen – es geht ums Vergleichen, nicht um Lärm. Gleicher Abstand und gleiche Lautstärke bei jedem Versuch, sonst ist der Test nicht fair.' },
   ],
 });
 
@@ -1765,11 +1957,13 @@ test({ id: 'bio-test-pflanzen', fach: 'biologie', name: 'Bio-Test Pflanzen', dat
   info: 'Bau einer Pflanze & Stammquerschnitt · Das Blatt (Aufbau, Verdunstung, Atmung, Fotosynthese, Chlorophyll) · Herbstlicher Laubabfall · Blüten · Bestäubung & Befruchtung · Früchte & Fruchttypen · Fichte und Tanne' });
 test({ id: 'geo-test-energie', fach: 'geografie', name: 'Geo-Test Energie', date: '2026-12-03', themen: ['geo-energie', 'geo-kraftwerke', 'geo-speicherkraftwerk', 'geo-erdoel', 'geo-oelreise'],
   info: 'Energie & Energieträger · Natur und/oder Energie? (Wärme-, Atom-, Wasserkraftwerke) · Speicherkraftwerk · Erdöl – das „Schwarze Gold“ · Die Reise des Erdöls' });
+test({ id: 'ph-test-hoeren', fach: 'physik', name: 'Physik-Test Hören & Lärm', date: '2026-12-22', themen: ['ph-ton', 'ph-hoeren-kann-ich', 'ph-hoerbereich', 'ph-vorsicht-laerm', 'ph-laerm'],
+  info: 'Buch S. 38–40: Tonhöhe (Einheit), Hörbereich Mensch und Tier · S. 42–44: Lautstärke (Einheit, Beispiele), Hörschwelle/Schmerzschwelle, Lärm, Lärmschäden am Gehör, Lärmschutz · Übungen S. 40 (1–4), S. 41 (6–7), S. 44 (1–5)' });
 </script>
 <script>
 /* ===== Fit mit Fuxi – App-Logik (Konzept wie „Mathe mit Euli“, für alle Fächer) ===== */
 const KEY = 'fuxi.v1';
-const APP_VER = '02.12.2026 18:26';
+const APP_VER = '11.12.2026 20:31';
 const AVATARS = ['🦊', '🐱', '🐼', '🦄', '🐰', '🐯', '🐸', '🐨', '🦋', '🐬', '🌸', '⭐'];
 const TITLES = ['Wissens-Entdeckerin', 'Lern-Lehrling', 'Fakten-Sammlerin', 'Wissens-Detektivin', 'Lern-Forscherin', 'Test-Heldin', 'Wissens-Genie', 'Lern-Profi', 'Wissens-Meisterin', 'Fuxi-Legende'];
 const PRAISE = ['Super gemacht! 🌟', 'Richtig! Du bist spitze! 🎉', 'Genau so! 💪', 'Perfekt! ✨', 'Klasse, das sitzt! 🙌', 'Wow, richtig! 🚀', 'Bravo! 🦊', 'Schlau wie ein Fuchs! 🧠'];
@@ -2144,10 +2338,11 @@ function makeTask(qid, level, test = false) {
   const zhA = t.kind === 'text' && !t.tipp.length && /[\u3400-\u9fff]/.test(q.a[0]) && q.a[0].split(' · ');
   if (zhA && zhA[1]) t.tipp = [`Auf Pinyin beginnt es mit <b>${esc(zhA[1][0])}…</b>`, `So sieht es aus: <b class="zh">${esc(zhA[0])}</b> – wie spricht man das?`];
   if (t.kind === 'text' && !t.tipp.length) { const a = plain(q.a[0]); t.tipp = [`Es beginnt mit <b>„${esc(a[0])}“</b> …`, `Es hat ${a.length} Zeichen: <b>${esc(a[0])}${'·'.repeat(Math.max(0, a.length - 2))}${a.length > 1 ? esc(a[a.length - 1]) : ''}</b>`]; }
+  if (t.kind === 'explain' && !t.tipp.length) { const ws = plain(q.a[0]).split(/[^\wäöüßÄÖÜ]+/); t.tipp = [`Diese Wörter helfen dir: <b>${shuffle(q.kw.map(g => { const st = erklNorm(String(g).split('|')[0].split('~').pop()).trim(); return ws.find(w => erklNorm(w).trim().startsWith(st)) || st; })).join(', ')}</b>`]; }
   if (t.kind === 'gap' && !t.tipp.length) t.tipp = [`Anfangsbuchstaben: ${q.gap.map(g => `<b>${esc(String(g).split('|')[0][0])}…</b>`).join(', ')}`];
   t.qid = qid; return t;
 }
-const answerText = t => t.kind === 'text' ? esc(t.a[0]) : t.kind === 'multi' ? t.a.map(esc).join(' · ') : t.kind === 'gap' ? t.gap.map(g => esc(String(g).split('|')[0])).join(' · ')
+const answerText = t => t.kind === 'explain' ? `<span style="font-weight:600">${t.a[0]}</span>` : t.kind === 'text' ? esc(t.a[0]) : t.kind === 'multi' ? t.a.map(esc).join(' · ') : t.kind === 'gap' ? t.gap.map(g => esc(String(g).split('|')[0])).join(' · ')
   : t.kind === 'order' ? t.order.map(esc).join(' → ') : t.kind === 'match' ? t.pairs.map(p => `${esc(p[0])} → ${esc(p[1])}`).join('<br>') : esc(t.a);
 function qHTML(t) {
   if (t.kind !== 'gap') return t.q;
@@ -2160,6 +2355,7 @@ function answerHTML(t) {
   if (t.kind === 'order') return `<div class="order-box"><div class="order-seq" data-seq></div><div class="order-pool" data-pool>${t.pool.map(o => `<button class="choice" data-o="${o.i}">${o.x}</button>`).join('')}</div></div>`;
   if (t.kind === 'match') return `<div class="match">${t.pairs.map((p, i) => `<div class="mrow" data-r="${i}"><div class="ml">${p[0]}</div><select data-sel="${i}"><option value="">– auswählen –</option>${t.rights.map(r => `<option>${esc(r)}</option>`).join('')}</select></div>`).join('')}</div>`;
   if (t.kind === 'gap') return '';
+  if (t.kind === 'explain') return `<textarea class="ans text erkl" data-a rows="4" spellcheck="false" placeholder="Erkläre in ganzen Sätzen …" aria-label="Deine Erklärung"></textarea>`;
   return `<input class="ans text" data-a autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Antwort eintippen" aria-label="Antwort">`;
 }
 function evaluate(t, box, picked) {
@@ -2206,6 +2402,15 @@ function evaluate(t, box, picked) {
     const n = rs.filter(r => r.ok).length; return { ok: false, trap: { msg: ins.length > 1 ? `${n} von ${ins.length} Lücken stimmen schon.` : (rs[0].trap || {}).msg || '' } };
   }
   const v = $('[data-a]', box).value; if (!v.trim()) return { empty: true };
+  if (t.kind === 'explain') {
+    if (v.trim().split(/\s+/).length < 3) return { empty: true, msg: 'Schreib es in einem ganzen Satz ✏️' };
+    if (t.no && erklHits(v, [t.no.join('|')])[0]) return { ok: false, trap: { msg: t.noMsg || 'Da hat sich ein Fehler eingeschlichen – lies deine Erklärung nochmal genau.' } };
+    const hits = erklHits(v, t.kw), n = hits.filter(Boolean).length, need = t.min || t.kw.length;
+    if (n >= need) return { ok: true, note: `So steht es im Buch: <i>${t.a[0]}</i>` };
+    const ws = plain(t.a[0]).split(/[^\wäöüßÄÖÜ]+/), word = st => ws.find(w => erklNorm(w).trim().startsWith(st)) || st;
+    const miss = t.kw.filter((g, i) => !hits[i]).map(g => word(erklNorm(String(g).split('|')[0].split('~').pop()).trim()));
+    return { ok: false, trap: { msg: `<span>${n ? `Gut – ${n} von ${need} wichtigen Punkten sind drin. ` : ''}Es fehlt noch etwas Wichtiges. Denk an: <b>${miss.slice(0, need - n).map(m => esc(m.slice(0, 2)) + '…').join(', ')}</b></span>` } };
+  }
   return textRes(v, t.a);
 }
 function trapFor(t, v) { if (!t.falsch || v == null) return null; const k = Object.keys(t.falsch).find(k => normAns(k) === normAns(v)); return k ? { msg: t.falsch[k] } : null; }
@@ -2216,7 +2421,7 @@ function mountTask(box, t, { onResult, onNext, nextLabel = 'Weiter ➜', test = 
   const hintList = [...t.tipp]; if (t.kind === 'choice' && t.c.length >= 3) hintList.push('__drop');
   const zh = f.lang === 'zh', zhQ = zh && (t.hoer || zhOf(t.q));
   box.innerHTML = `<div class="task${zh ? ' zh-task' : ''}">
-    <div class="meta">${f.icon} ${f.name} · ${th.title}${t.fromMistake ? ' · 🔁 aus der Fehler-Kiste' : ''}${test ? ' · ohne Tipps' : t.level === 3 && ['text', 'gap'].includes(t.kind) ? ' · ✍️ selbst schreiben' : ''}</div>
+    <div class="meta">${f.icon} ${f.name} · ${th.title}${t.fromMistake ? ' · 🔁 aus der Fehler-Kiste' : ''}${test ? ' · ohne Tipps' : t.kind === 'explain' ? ' · ✍️ Erkläre in eigenen Worten' : t.level === 3 && ['text', 'gap'].includes(t.kind) ? ' · ✍️ selbst schreiben' : ''}</div>
     <div class="q-row"><div class="q">${qHTML(t)}</div>${S.settings.voice && !zh ? '<button class="icon-btn" data-say title="Vorlesen">🔊</button>' : zhQ && !t.hoer ? '<button class="icon-btn" data-zh title="Auf Chinesisch anhören">🔊</button>' : ''}</div>
     ${t.hoer ? `<div class="hoer"><button class="btn blue big" data-zh>🔊 Anhören</button><button class="btn ghost" data-slow title="langsam">🐢</button><div class="hoer-alt small"><span data-novoice></span><button class="linkbtn" data-zeig>Kein Ton? 👀 Zeig es mir</button><span class="zh hidden" data-ztxt>${t.hoer}${t.py ? ` · ${t.py}` : ''}</span></div></div>` : ''}
     ${t.bild ? `<div class="visual">${t.bild}</div>` : ''}
@@ -2707,6 +2912,8 @@ function startProbe(id, fid) {
   // gleichmäßig über alle Themen des Tests verteilt
   const per = {}; all.forEach(q => (per[FRAGE[q].thema] ||= []).push(q));
   const lists = Object.values(per).map(shuffle), list = []; let k = 0;
+  // wie im echten Test: mindestens 3 Erklär-Fragen (falls es welche gibt)
+  const erk = shuffle(all.filter(q => FRAGE[q].kind === 'explain')).slice(0, 3); erk.forEach(q => lists.forEach(l => { const i = l.indexOf(q); if (i >= 0) l.splice(i, 1); })); list.push(...erk);
   while (list.length < Math.min(12, all.length)) { const l = lists[k++ % lists.length]; if (l.length) list.push(l.pop()); }
   sessGo(shuffle(list).map(qid => ({ qid })), { mode: 'test', test: true, title: '📝 Probe-Test' + (t ? ': ' + t.name : ' ' + FACH[fid].name) });
 }
