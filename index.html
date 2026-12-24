@@ -453,6 +453,10 @@ table.xl td.hl{outline:2.5px solid #107c41;outline-offset:-2px;background:#fff}
 .step.on{border-color:var(--green);background:#f0fbe6}.step.on .chk{background:var(--green);color:#fff}
 .drehbuch{padding-left:22px;line-height:1.7}
 details.reveal{margin-top:14px;background:#fff8e6;border:2px dashed #ffd36b;border-radius:14px;padding:10px 14px}details.reveal summary{font-weight:800;cursor:pointer}
+
+/* Englisch: Lesetext bei Fragen */
+.entext{background:var(--pri-soft);border-radius:14px;padding:12px 16px;font-size:16px;line-height:1.5;text-align:left;max-width:620px}
+.entext>.h{display:block;font-size:18px;margin-bottom:4px}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#ff6b2c">
@@ -492,7 +496,7 @@ function normAns(s, keepCase = false) {
 }
 const deUml = s => s.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue');
 // „in der Jungsteinzeit“ = „Jungsteinzeit“, „als Nomaden“ = „Nomaden“, „mit =“ = „=“
-const noArt = s => s.replace(/^(?:(?:in|im|an|am|aus|mit|als|durch|bei|zur|zum|von|vom|auf)\s+)?(?:(?:der|die|das|den|dem|des|ein|eine|einen|einem|einer)\s+)?/i, '').replace(/^(the|a|an|to) /i, '');
+const noArt = s => s.replace(/^(?:it's|it is|this is|that's|that is) (?=\S)/i, '').replace(/^(?:(?:in|im|an|am|aus|mit|als|durch|bei|zur|zum|von|vom|auf)\s+)?(?:(?:der|die|das|den|dem|des|ein|eine|einen|einem|einer)\s+)?/i, '').replace(/^(the|a|an|to) /i, '');
 function lev(a, b) {
   if (a === b) return 0; const m = a.length, n = b.length; if (!m || !n) return m || n;
   let p = Array.from({ length: n + 1 }, (_, j) => j);
@@ -514,7 +518,7 @@ function erklHas(seg, stem) {
   return seg.trim().split(' ').some(w => w.length >= st.length - 1 && lev(w.slice(0, st.length), st) <= 1);
 }
 function erklHits(input, kw) {
-  const all = erklNorm(input), sents = String(plain(input)).split(/[.;!?\n]+/).map(erklNorm);
+  const all = erklNorm(input), sents = String(plain(input)).replace(/\.{2,}/g, ' ').split(/[.;!?\n]+/).map(erklNorm);
   const lefts = kw.map(g => String(g).split('|').filter(x => x.includes('~')).map(x => erklNorm(x.split('~')[0]).trim()));
   const at = (s, st) => { const r = []; let i = s.indexOf(' ' + st); while (i >= 0) { r.push(i); i = s.indexOf(' ' + st, i + 1); } return r; };
   // „x~y“: y muss nach x im selben Satz stehen – bevor ein Begriff aus einer anderen Gruppe beginnt (vertauscht zählt nicht)
@@ -610,7 +614,8 @@ const THEMEN = [], THEMA = {}, FRAGE = {}, TESTS_C = [];
    { q, erkl:'Musterantwort', kw:['a|b', 'c~d', …], min }  → in eigenen Worten erklären (Textfeld); jede kw-Gruppe muss vorkommen
       (min: so viele Gruppen reichen; 'c~d' = c und d im selben Satzteil, Wortanfänge genügen, kleine Tippfehler ok)
    alt: [weitere richtige Antworten] – ändert die Frage-ID nicht, Lernstand bleibt
-   immer möglich: tipp (Text/Liste), erk (Erklärung), falsch {Antwort: Hinweis}, exakt (Groß/klein zählt) */
+   immer möglich: tipp (Text/Liste), erk (Erklärung), falsch {Antwort: Hinweis}, exakt (Groß/klein zählt),
+      sayEn (Vorlesen auf Englisch), the (Superlativ: „the“ muss dabei sein), muster (Erklär-Frage ohne Buchtext) */
 function thema(fid, o) {
   const f = FACH[fid]; if (!f) throw new Error('Fach fehlt: ' + fid);
   const t = Object.assign({ fach: fid, icon: f.icon, gruppe: '', lern: [], fragen: [] }, o), qs = [];
@@ -695,23 +700,193 @@ thema('deutsch', {
 });
 </script>
 <script>
-/* ===== Englisch ===== */
+/* ===== Englisch ===== Übungen zu den Fehlern aus der 1. Schularbeit (Dez. 2026). Keine Namen/Punkte hier – die App ist öffentlich. */
+const EN_G = '📄 Aus der Schularbeit gelernt';
+const enSvg = (label, inner, vb = '0 0 220 140', w = 260) => `<svg viewBox="${vb}" width="${w}" role="img" aria-label="${label}">${inner}</svg>`;
+const EN_CACTUS = (x, y) => `<path d="M${x},${y} v-44 M${x},${y - 16} h-13 v-14 M${x},${y - 24} h13 v-12" stroke="#3f9142" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+const EN_SHEEP = (x, y, s = 1) => `<g transform="translate(${x},${y}) scale(${s})"><path d="M-10,8 v14 M8,8 v14" stroke="#3b3b3b" stroke-width="4" stroke-linecap="round"/><g fill="#fff" stroke="#cfd6dd" stroke-width="1.5"><circle cx="-12" cy="2" r="10"/><circle cx="0" cy="-5" r="12"/><circle cx="11" cy="2" r="10"/><circle cx="0" cy="6" r="11"/></g><ellipse cx="21" cy="-3" rx="7" ry="9" fill="#3b3b3b"/><circle cx="23" cy="-5" r="1.7" fill="#fff"/></g>`;
+const EN_DESERT = enSvg('Sand, Sonne, Kakteen und ein Kamel', `<rect width="220" height="140" rx="14" fill="#bfe6ff"/><circle cx="184" cy="28" r="16" fill="#ffd43b"/><path d="M0,92 Q55,62 112,88 T220,80 V126 Q220,140 206,140 H14 Q0,140 0,126 Z" fill="#f2c879"/><path d="M0,112 Q70,90 140,112 T220,108 V126 Q220,140 206,140 H14 Q0,140 0,126 Z" fill="#e5b25a"/>${EN_CACTUS(34, 112)}${EN_CACTUS(196, 118)}
+  <g fill="#b97a3c"><path d="M84,92 Q84,78 94,78 Q98,60 106,76 Q114,60 121,78 Q132,80 132,94 Z"/><path d="M128,92 Q140,92 142,70 L150,70 Q150,102 128,102 Z"/><ellipse cx="151" cy="68" rx="11" ry="6"/></g><path d="M91,90 v28 M99,90 v28 M119,90 v28 M127,90 v28" stroke="#b97a3c" stroke-width="5" stroke-linecap="round"/><circle cx="152" cy="66" r="1.6" fill="#222"/>`);
+const EN_DESSERT = enSvg('Ein Stück Torte mit Kirsche auf einem Teller', `<rect width="220" height="140" rx="14" fill="#fff0f6"/><ellipse cx="110" cy="116" rx="80" ry="13" fill="#fff" stroke="#d5dbe1" stroke-width="3"/><path d="M62,62 L160,50 V106 H62 Z" fill="#f6cf8f"/><path d="M62,78 H160 V88 H62 Z" fill="#ff8fb1"/><path d="M62,62 Q110,34 160,50 V62 Q152,74 144,62 Q136,74 126,62 Q116,76 106,64 Q96,76 86,65 Q74,76 62,66 Z" fill="#fff" stroke="#f3c6d6" stroke-width="1.5"/><circle cx="112" cy="38" r="11" fill="#e02f44"/><path d="M114,28 Q118,14 130,12" stroke="#3f9142" stroke-width="3" fill="none"/>`);
+const EN_CHIMP = enSvg('Kopf eines Menschenaffen mit großen Ohren', `<rect width="220" height="140" rx="14" fill="#dff5e1"/><circle cx="62" cy="66" r="19" fill="#4a342a"/><circle cx="62" cy="66" r="11" fill="#e2b08c"/><circle cx="158" cy="66" r="19" fill="#4a342a"/><circle cx="158" cy="66" r="11" fill="#e2b08c"/><ellipse cx="110" cy="68" rx="48" ry="54" fill="#4a342a"/><path d="M110,42 Q82,34 78,60 Q78,76 88,82 Q72,116 110,118 Q148,116 132,82 Q142,76 142,60 Q138,34 110,42 Z" fill="#e2b08c"/><circle cx="95" cy="62" r="6" fill="#fff"/><circle cx="125" cy="62" r="6" fill="#fff"/><circle cx="96" cy="63" r="3.5" fill="#222"/><circle cx="124" cy="63" r="3.5" fill="#222"/><path d="M104,82 q2,-4 5,0 M111,82 q3,-4 5,0" stroke="#7a4a30" stroke-width="2.5" fill="none"/><path d="M88,98 Q110,112 132,98" stroke="#7a4a30" stroke-width="3.5" fill="none" stroke-linecap="round"/>`);
+const EN_SNAKE = enSvg('Eine Schlange mit Giftzähnen, von denen Gift tropft', `<rect width="220" height="140" rx="14" fill="#e9f7d9"/><path d="M24,116 Q60,86 92,112 T158,106 Q190,88 160,66 Q138,52 128,44" stroke="#5aa02c" stroke-width="17" fill="none" stroke-linecap="round"/><path d="M24,116 Q60,86 92,112 T158,106 Q190,88 160,66" stroke="#ffd43b" stroke-width="4" stroke-dasharray="8 11" fill="none"/><path d="M136,60 Q148,28 118,20 Q82,16 70,32 L112,42 L78,54 Q100,70 136,60 Z" fill="#5aa02c"/><path d="M112,42 L74,33 L78,54 Z" fill="#c2255c"/><path d="M82,34 l3,11 l4,-9 Z M92,37 l3,9 l3,-8 Z" fill="#fff"/><path d="M85,50 q-5,8 0,11 q5,-3 0,-11" fill="#8ce03c" stroke="#4b8a12"/><circle cx="112" cy="29" r="4" fill="#222"/>`);
+const EN_FIELD = enSvg('Eine große Fläche mit Gemüse-Reihen, daneben ein Bauernhof mit Traktor', `<rect width="220" height="140" rx="14" fill="#bfe6ff"/><path d="M0,58 H220 V126 Q220,140 206,140 H14 Q0,140 0,126 Z" fill="#8a5a33"/>${[0, 1, 2, 3, 4].map(i => `<g stroke="#4caf50" stroke-width="${5 + i}" stroke-dasharray="${5 + i} ${6 + i}" stroke-linecap="round"><path d="M4,${68 + i * 15} H216"/></g>`).join('')}<path d="M20,58 V34 L38,20 L56,34 V58 Z" fill="#d64545"/><rect x="32" y="42" width="12" height="16" fill="#fff"/><g transform="translate(150,30)"><rect x="8" y="8" width="26" height="14" fill="#2f9e44"/><rect x="0" y="-6" width="14" height="28" fill="#2f9e44"/><rect x="3" y="-3" width="8" height="10" fill="#e7f5ff"/><circle cx="6" cy="24" r="10" fill="#333"/><circle cx="6" cy="24" r="4" fill="#ffd43b"/><circle cx="31" cy="27" r="6" fill="#333"/></g>`);
+const EN_SHEPHERD = enSvg('Eine Person mit Hut und Hirtenstab passt auf Schafe auf', `<rect width="220" height="140" rx="14" fill="#cdeeff"/><path d="M0,86 Q110,58 220,86 V126 Q220,140 206,140 H14 Q0,140 0,126 Z" fill="#7bc65a"/><path d="M78,120 V48 Q78,34 66,36 Q58,38 60,46" stroke="#8a5a33" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M32,122 L38,66 H58 L66,122 Z" fill="#5c7cfa"/><path d="M54,74 L76,84" stroke="#5c7cfa" stroke-width="9" stroke-linecap="round"/><circle cx="48" cy="52" r="13" fill="#f2c7a5"/><path d="M26,44 H70 L60,40 Q58,24 48,24 Q38,24 36,40 Z" fill="#a9713c"/><circle cx="52" cy="52" r="1.8" fill="#222"/><path d="M47,58 q4,3 7,0" stroke="#222" stroke-width="1.8" fill="none"/>${EN_SHEEP(112, 104)}${EN_SHEEP(172, 96, .85)}${EN_SHEEP(156, 122, .75)}`);
+const EN_TREE = (x, h, l) => `<rect x="${x - 6}" y="${150 - h * .35}" width="12" height="${h * .35}" fill="#8a5a33"/><path d="M${x},${150 - h} L${x + 30},${150 - h * .28} H${x - 30} Z" fill="#3f9142"/><text x="${x}" y="172" text-anchor="middle" font-size="17" font-weight="800" fill="currentColor">${l}</text>`;
+const EN_TREES = enSvg('Drei Bäume: A 4 Meter, B 7 Meter, C 4 Meter', `<path d="M10,150 H270" stroke="#7bc65a" stroke-width="5" stroke-linecap="round"/>${EN_TREE(50, 76, 'A · 4 m')}${EN_TREE(140, 133, 'B · 7 m')}${EN_TREE(230, 76, 'C · 4 m')}`, '0 0 280 180', 300);
+const EN_MAP = (() => {
+  const st = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff"/>`;
+  const nm = (x, y, t, r) => `<text x="${x}" y="${y}" font-size="10" font-weight="700" fill="#66737f" text-anchor="middle"${r ? ` transform="rotate(-90 ${x} ${y})"` : ''}>${t}</text>`;
+  const b = (x, y, w, h, c, t) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="${c}"/><text x="${x + w / 2}" y="${y + h / 2 + 4}" font-size="11.5" font-weight="800" fill="#fff" text-anchor="middle">${t}</text>`;
+  const tr = (x, y) => `<circle cx="${x}" cy="${y}" r="8" fill="#3f9142"/>`;
+  return enSvg('Stadtplan: Du stehst unten in der Mill Road und schaust nach oben. Quer verlaufen zuerst River Street, dann Queen Street. Rechts verläuft Station Road.', `<rect width="340" height="260" rx="12" fill="#dfe8d6"/>${st(77, 0, 26, 260)}${st(217, 0, 26, 260)}${st(0, 57, 340, 26)}${st(0, 167, 340, 26)}
+    <rect x="107" y="87" width="106" height="76" rx="8" fill="#a8d99a"/>${[[122, 104], [146, 98], [196, 102], [120, 148], [172, 150], [199, 144]].map(p => tr(...p)).join('')}<text x="160" y="130" font-size="13" font-weight="800" fill="#1f5c2a" text-anchor="middle">Park</text>
+    ${b(8, 100, 64, 40, '#8d6e63', 'Church')}${b(8, 198, 64, 34, '#e8590c', 'Bakery')}${b(118, 198, 80, 34, '#b08900', 'Post office')}${b(118, 14, 80, 38, '#7048e8', 'Museum')}${b(250, 100, 78, 46, '#c2255c', 'Cinema')}${b(250, 14, 82, 38, '#1c7ed6', 'Supermarket')}
+    ${nm(38, 184, 'River Street')}${nm(160, 184, 'River Street')}${nm(160, 74, 'Queen Street')}${nm(94, 128, 'Mill Road', 1)}${nm(234, 128, 'Station Road', 1)}
+    <circle cx="90" cy="240" r="13" fill="#ff6b2c"/><path d="M90,232 v16 M84,238 L90,231 L96,238" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="90" y="222" font-size="10" font-weight="800" fill="#c2410c" text-anchor="middle">START</text>`, '0 0 340 260', 380);
+})();
+const enText = (t, h) => `<div class="entext">${h ? `<b class="h">${h}</b>` : ''}${t}</div>`;
+
 thema('englisch', {
-  id: 'en-irregular', title: 'Irregular verbs', icon: '🔁', gruppe: '🧪 Zum Ausprobieren', desc: 'Probe-Stoff – unregelmäßige Verben im Simple Past.',
+  id: 'en-words', title: 'Tricky words', icon: '🐫', gruppe: EN_G, aktuell: true, desc: 'Wörter, die man leicht verwechselt oder falsch schreibt.',
   lern: [
-    { h: 'Simple past: regelmäßig und unregelmäßig', html: `<p>Mit dem <b>simple past</b> erzählst du, was <b>gestern, letzte Woche, vor zwei Jahren</b> passiert ist.</p><p>Regelmäßige Verben bekommen <b>-ed</b>: play → play<b>ed</b>, watch → watch<b>ed</b>.</p><p>Unregelmäßige Verben haben eine eigene Form – die muss man lernen: go → <b>went</b>, see → <b>saw</b>.</p><div class="merke">Signalwörter: yesterday, last week, ago, in 2020</div>` },
+    { h: 'desert oder dessert?', html: `<p>Nur <b>ein s</b> macht den Unterschied:</p><div class="visual">${EN_DESERT}</div><p>🐫 the <b>desert</b> = die Wüste. <b>Ein s</b> – wie <b>S</b>and.</p><div class="visual">${EN_DESSERT}</div><p>🍰 the <b>dessert</b> = die Nachspeise. <b>Zwei s</b> – weil man davon gern <b>zwei Stück</b> isst!</p>` },
+    { h: 'although oder actually?', html: `<p><b>although</b> = <b>obwohl</b>. Es verbindet zwei Dinge, die nicht zusammenpassen:<br><i><b>Although</b> it was cold, we went swimming.</i></p><p><b>actually</b> = <b>eigentlich, tatsächlich</b>:<br><i>He looks strict, but <b>actually</b> he is very nice.</i></p><div class="oops">actually heißt <b>nicht</b> „aktuell“! Und es hat ein <b>t</b>: ac<b>t</b>ually.</div><div class="merke">Probe: Kannst du auf Deutsch „obwohl“ einsetzen? Dann brauchst du <b>although</b>.</div>` },
+    { h: 'So schreibt man sie richtig', html: `<div class="visual">${EN_CHIMP}</div><p><b>ch</b>impan<b>zee</b> – vorne <b>ch</b>, hinten <b>zee</b> (nicht „-see“ wie im Deutschen).</p><div class="visual">${EN_SHEPHERD}</div><p><b>shep</b> + <b>herd</b> = shepherd. Er hütet <i>sheep</i>, aber im Wort steht nur <b>ein e</b>: sh<b>e</b>pherd.</p><div class="visual">${EN_SNAKE}</div><p>ven + om + <b>ous</b> = venom<b>ous</b>. Viele Adjektive enden auf <b>-ous</b>: fam<b>ous</b>, danger<b>ous</b>, venom<b>ous</b>.</p>` },
+    { h: 'field oder garden?', html: `<div class="visual">${EN_FIELD}</div><p>Ein <b>field</b> (Feld) ist eine <b>große Fläche</b> auf einer <b>farm</b>.</p><p>Ein <b>garden</b> ist kleiner und gehört meistens zu einem <b>Haus</b>.</p><div class="merke">Lies die Beschreibung bis zum Ende: „<b>large area</b> of a <b>farm</b>“ → field!</div>` },
   ],
   karten: {
-    f: 'Simple past von „{0}“?', exakt: false,
-    list: [['go', 'went'], ['see', 'saw'], ['buy', 'bought'], ['take', 'took'], ['eat', 'ate'], ['write', 'wrote'], ['come', 'came'], ['have', 'had'], ['make', 'made'], ['get', 'got'], ['drink', 'drank'], ['swim', 'swam'], ['run', 'ran'], ['think', 'thought'], ['bring', 'brought'], ['catch', 'caught'], ['find', 'found'], ['give', 'gave'], ['know', 'knew'], ['fly', 'flew'], ['meet', 'met'], ['sleep', 'slept'], ['tell', 'told'], ['be (I/he/she)', 'was']],
+    f: 'Auf Englisch: „{0}“?',
+    list: [['die Wüste', 'desert', 'ein s – wie Sand'], ['die Nachspeise (d…)', 'dessert', 'zwei s – man will zwei Stück'], ['der Schimpanse', 'chimpanzee|chimp', '<b>ch</b>impan<b>zee</b>'], ['giftig (Tier, das beißt oder sticht: v…)', 'venomous', 'venom + <b>ous</b>'], ['das Feld', 'field', 'f-<b>ie</b>-ld'], ['der Schäfer / die Schäferin', 'shepherd|shepherdess', 'shep + herd, nur ein e vorne'], ['obwohl (a…)', 'although'], ['eigentlich, tatsächlich (a…)', 'actually', 'ac<b>t</b>ually'],
+      ['der Gast', 'guest'], ['der Strauß (Vogel)', 'ostrich'], ['das Dorf', 'village'], ['die Autobahn (in England)', 'motorway']],
   },
   fragen: [
-    { q: 'Yesterday I ___ (go) to the cinema.', gap: ['went'], falsch: { 'goed': '„go“ ist unregelmäßig: go → went.' } },
-    { q: 'Last summer we ___ (swim) in the lake every day.', gap: ['swam'] },
-    { q: 'She ___ (buy) a new bike two weeks ago.', gap: ['bought'] },
-    { q: 'Yesterday they ___ (play) football after school.', gap: ['played'], erk: '„play“ ist regelmäßig: play → played.' },
-    { q: 'Welche Form ist <b>falsch</b>?', c: ['I saw', 'I eated', 'I ran', 'I wrote'], a: 'I eated', erk: 'eat → <b>ate</b>.' },
-    { q: 'Welches Wort ist ein Signalwort für das simple past?', c: ['yesterday', 'tomorrow', 'now', 'always'], a: 'yesterday' },
+    { q: 'What’s this place?', sayEn: true, bild: EN_DESERT, a: ['desert', 'the desert', 'a desert'], c: ['dessert', 'field', 'beach'], falsch: { dessert: 'Mit zwei s ist es die Nachspeise! Die Wüste hat nur ein s – wie Sand.' }, erk: 'de<b>s</b>ert = Wüste, de<b>ss</b>ert = Nachspeise.' },
+    { q: 'You eat it after your main course. What is it?', sayEn: true, bild: EN_DESSERT, a: ['dessert', 'a dessert'], alt: ['pudding', 'cake', 'a cake', 'a piece of cake', 'piece of cake'], c: ['desert', 'guest', 'forest'], falsch: { desert: 'Mit einem s ist es die Wüste! Von der Nachspeise will man zwei – also zwei s.' }, tipp: 'Es beginnt mit d… und hat zwei s.' },
+    { q: 'Which animal is this?', sayEn: true, bild: EN_CHIMP, a: ['chimpanzee', 'a chimpanzee'], alt: ['chimp', 'a chimp'], c: ['ostrich', 'dolphin', 'rhino'], falsch: { cimpansee: 'Vorne ch, hinten zee: ch-impan-zee.', chimpansee: 'Fast! Auf Englisch endet es auf -zee, nicht -see.', cimpanzee: 'Fast! Vorne fehlt das h: ch…', schimpanse: 'Das ist das deutsche Wort. Auf Englisch: ch… …zee.', monkey: 'Ein Affe ist es – aber gesucht ist die genaue Art: ch…' } },
+    { q: 'This person takes care of sheep. Who is it?', sayEn: true, bild: EN_SHEPHERD, a: ['shepherd', 'a shepherd'], alt: ['shepherdess'], c: ['farmland', 'guest', 'guide'], falsch: { sheepherd: 'Fast! Vorne nur ein e: shep + herd.', sheperd: 'Fast! Denk an herd (Herde): shep + herd – da ist ein h drin.', farmer: 'Ein Farmer hat viele Aufgaben. Wer nur auf die Schafe aufpasst, heißt sh…' } },
+    { q: 'It’s a large area of a farm where vegetables grow. What is it?', sayEn: true, bild: EN_FIELD, a: ['field', 'a field', 'vegetable field'], c: ['garden', 'forest', 'village'], falsch: { garden: 'Ein garden ist kleiner und gehört zu einem Haus. Die große Fläche auf einer Farm heißt f…', gardens: 'Ein garden ist kleiner und gehört zu einem Haus. Die große Fläche auf einer Farm heißt f…', farmland: 'Gute Idee! Gesucht ist aber das kurze Wort für eine einzelne Fläche: f…' }, erk: '<b>large area</b> + <b>farm</b> → field.' },
+    { q: 'Be careful! This snake is ___. (= giftig: ein Tier, das beißt oder sticht, v…)', sayEn: true, bild: EN_SNAKE, gap: ['venomous'], falsch: { venoumos: 'Alles dabei, nur die Reihenfolge stimmt nicht: venom + ous.', venomos: 'Fast! Am Ende steht -ous, wie bei famous.', venoumous: 'Fast! venom + ous – das erste u ist zu viel.', poisonous: 'Fast! poisonous passt für giftige Pflanzen oder Pilze. Bei Tieren, die beißen oder stechen, sagt man v…' } },
+    { q: 'It is very hot and dry in the ___. Only a few plants grow there. (d…)', sayEn: true, gap: ['desert'], falsch: { dessert: 'Das wäre die Nachspeise! Die Wüste hat nur ein s.' } },
+    { q: 'We had chocolate ice cream for ___. (d…)', sayEn: true, gap: ['dessert'], falsch: { desert: 'Das wäre die Wüste! Die Nachspeise hat zwei s.' }, tipp: 'Nach dem Hauptgang gibt es … (d…)' },
+    { q: 'Which word fits? “___ it was raining, we played football outside.”', sayEn: true, c: ['Although', 'Actually', 'Because', 'So'], a: 'Although', falsch: { Actually: 'actually = eigentlich. Du brauchst „obwohl“.', Because: 'Weil es geregnet hat? Das passt nicht – normalerweise bleibt man dann drinnen.' }, erk: '<b>Obwohl</b> es geregnet hat, haben wir draußen gespielt.' },
+    { q: '___ our hotel was near the station, it was very quiet. (A…)', sayEn: true, gap: ['Although'], falsch: { actually: 'actually = eigentlich. Mach die Probe mit „obwohl“!', acually: 'Du meinst actually (mit t) = eigentlich. Hier passt aber „obwohl“: Al…' }, tipp: 'Auf Deutsch: <b>Obwohl</b> unser Hotel nahe beim Bahnhof war …' },
+    { q: 'Many people think bats are birds, but ___ they are mammals. (a…)', sayEn: true, gap: ['actually'], falsch: { although: 'although = obwohl. Hier passt „tatsächlich, eigentlich“.', acually: 'Fast! Da fehlt ein t: act…' }, tipp: 'Auf Deutsch: … aber <b>eigentlich</b> sind sie Säugetiere.' },
+    { q: '___ he was tired, he finished his homework. (A…)', sayEn: true, gap: ['Although'], falsch: { actually: 'Mach die Probe mit „obwohl“: Obwohl er müde war …' }, tipp: 'Auf Deutsch: <b>Obwohl</b> er müde war …' },
+    { q: 'actually bedeutet auf Deutsch „aktuell“.', tf: false, erk: 'Das ist ein „falscher Freund“: actually = <b>eigentlich, tatsächlich</b>.' },
+    { q: 'Welche Wörter sind <b>richtig</b> geschrieben?', m: ['famous', 'dangeros', 'venomous', 'chimpanzee', 'sheepherd'], a: ['famous', 'venomous', 'chimpanzee'], erk: 'Richtig wäre: danger<b>ous</b> und sh<b>e</b>pherd.' },
+    { q: 'Was passt zusammen?', pairs: [['desert', 'Wüste'], ['dessert', 'Nachspeise'], ['although', 'obwohl'], ['actually', 'eigentlich'], ['field', 'Feld']] },
+  ],
+});
+
+thema('englisch', {
+  id: 'en-your', title: 'your or you’re?', icon: '👯', gruppe: EN_G, aktuell: true, desc: 'Klingt gleich, ist aber etwas anderes – und here oder there.',
+  lern: [
+    { h: 'your oder you’re?', html: `<p><b>your</b> = <b>dein / euer</b>. Danach kommt ein Ding:<br><i>Is this <b>your</b> bag?</i></p><p><b>you’re</b> = <b>you are</b> = du bist / ihr seid:<br><i><b>You’re</b> late!</i></p><div class="merke">Probe: Sag „<b>you are</b>“. Klingt der Satz richtig? Dann schreib <b>you’re</b>.</div><div class="oops">Das Verb nicht vergessen! Nicht „when you home“, sondern: <i>Tell me when <b>you’re</b> home.</i></div>` },
+    { h: 'their, they’re oder there?', html: `<p><b>their</b> = <b>ihr</b> (gehört ihnen): <i><b>their</b> language</i></p><p><b>they’re</b> = <b>they are</b>: <i><b>They’re</b> from Spain.</i></p><p><b>there</b> = <b>dort</b>: <i>We live <b>there</b>.</i></p><div class="merke">In <b>there</b> steckt <b>here</b> – beides sind Orte! In <b>they’re</b> steckt <b>they are</b>.</div>` },
+    { h: 'here oder there?', html: `<p><b>here</b> = hier, <b>wo ich gerade bin</b>.</p><p><b>there</b> = dort, <b>woanders</b>.</p><p>Du schreibst eine E-Mail <b>aus dem Camp</b>? Dann bist du noch dort, also: <i>I love it <b>here</b>!</i></p><p>Du bist wieder <b>zu Hause</b> und erzählst: <i>I loved it <b>there</b>.</i></p><div class="merke">Frag dich vor dem Schreiben: Wo bin ich in dieser Aufgabe gerade?</div>` },
+  ],
+  fragen: [
+    { q: 'Call me when ___ home again. (you are)', sayEn: true, gap: ['you’re|you are'], falsch: { your: 'your = dein. Hier brauchst du „du bist“: you + are.', you: 'Da fehlt das Verb! du <b>bist</b> = you …' } },
+    { q: 'Is this ___ jacket or mine? (your / you’re)', sayEn: true, gap: ['your'], falsch: { 'you’re': 'Probe: „Is this you are jacket?“ – das passt nicht. Du brauchst „deine“.', you: 'you = du. „deine“ heißt your.' }, tipp: 'Auf Deutsch: Ist das <b>deine</b> Jacke?' },
+    { q: 'I think ___ right. That was a good idea! (your / you’re)', sayEn: true, gap: ['you’re|you are'], falsch: { your: 'Probe: „I think you are right“ klingt richtig – also brauchst du die Kurzform von you are.', you: 'Da fehlt das Verb! du <b>hast</b> recht = you … right.' }, tipp: 'Auf Deutsch: Ich glaube, <b>du hast</b> recht. (Englisch: du „bist“ richtig.)' },
+    { q: 'Thanks for ___ e-mail! (your / you’re)', sayEn: true, gap: ['your'], falsch: { 'you’re': 'Probe: „Thanks for you are e-mail“ – passt nicht.', you: 'you = du. „deine“ heißt your.' }, tipp: 'Auf Deutsch: Danke für <b>deine</b> E-Mail!' },
+    { q: 'Which sentence is correct?', sayEn: true, c: ['You’re my best friend.', 'Your my best friend.', 'You my best friend.'], a: 'You’re my best friend.', erk: 'You’re = You are. Jeder Satz braucht ein Verb!' },
+    { q: 'Which sentence is correct?  (Schreib mir, wenn du da bist.)', c: ['Text me when you’re there.', 'Text me when you there.', 'Text me when your there.'], a: 'Text me when you’re there.' },
+    { q: 'I can’t understand the people on TV because I don’t speak ___ language. (their / they’re / there)', sayEn: true, gap: ['their'], falsch: { 'they’re': 'Probe: „they are language“ – das passt nicht. Du brauchst „ihre“: th…r', there: 'there = dort. Du brauchst „ihre“.' }, tipp: 'Auf Deutsch: … weil ich <b>ihre</b> Sprache nicht spreche.' },
+    { q: 'Look at the twins! ___ wearing the same T-shirt. (their / they’re / there)', sayEn: true, gap: ['They’re|They are'], falsch: { their: 'their = ihr. Hier brauchst du „sie sind“: they + are.', there: 'there = dort. Hier brauchst du „sie sind“: they + are.', they: 'Da fehlt noch are!' } },
+    { q: 'My cousins love ___ new dog. (their / they’re / there)', sayEn: true, gap: ['their'], falsch: { 'they’re': 'Probe: „they are new dog“ – das passt nicht.', there: 'there = dort. Du brauchst „ihren“.' }, tipp: 'Auf Deutsch: … lieben <b>ihren</b> neuen Hund.' },
+    { q: 'We were in London last year. We visited three museums ___.', sayEn: true, gap: ['there'], falsch: { here: 'Bist du jetzt in London? Nein – also dort!', their: 'their = ihr. „dort“ schreibt man wie here mit t davor.', 'they’re': 'they’re = sie sind. „dort“ schreibt man wie here mit t davor.' }, tipp: 'Auf Deutsch: <b>dort</b>' },
+    { q: 'Du bist im Camp und schreibst eine E-Mail: “I’m at the camp now and I really love it ___!”', gap: ['here'], falsch: { there: 'Du bist ja gerade im Camp – also „hier“!' } },
+    { q: 'Du bist wieder zu Hause und erzählst vom Camp: “It was great. I made a lot of friends ___.”', gap: ['there'], falsch: { here: 'Du bist nicht mehr im Camp – also „dort“!', their: 'their = ihr. „dort“ schreibt man wie here mit t davor.' } },
+    { q: '“you’re” ist die Kurzform von „you are“.', tf: true },
+    { q: 'Was passt zusammen?', pairs: [['your', 'dein'], ['you’re', 'du bist'], ['their', 'ihr (gehört ihnen)'], ['they’re', 'sie sind'], ['there', 'dort'], ['here', 'hier']] },
+    { q: 'Erkläre auf Deutsch: Was ist der Unterschied zwischen <b>your</b> und <b>you’re</b>?', erkl: 'your heißt dein oder euer, you’re ist die Kurzform von you are und heißt du bist.', kw: ['your~dein|your~deins|your~euer|your~eure|your~besitz|your~gehoer|dein~your|euer~your', 'you re~you are|you re~du bist|you re~ihr seid|youre~you are|youre~du bist|youre~ihr seid|you are~you re|du bist~you re|ihr seid~you re|you are~youre|du bist~youre|ihr seid~youre'], muster: true, kurz: true },
+  ],
+});
+
+thema('englisch', {
+  id: 'en-directions', title: 'Giving directions', icon: '🗺️', gruppe: EN_G, aktuell: true, desc: 'Den Weg beschreiben – mit Stadtplan.',
+  lern: [
+    { h: 'Die wichtigsten Wörter', html: `<p>⬆️ <b>go straight ahead</b> (oder: <b>go straight on</b>) = geradeaus gehen</p><p>⬅️➡️ <b>turn left / turn right</b> = links / rechts abbiegen</p><p>🚶 <b>go past</b> the church = an der Kirche <b>vorbei</b>gehen</p><p>🌉 <b>cross</b> the bridge = die Brücke <b>überqueren</b></p><p>↔️ <b>opposite</b> = gegenüber · <b>next to</b> = neben · <b>on your left</b> = auf deiner linken Seite</p><div class="merke">Nach „Go …“ und vor „and turn right“ passt fast immer: <b>straight ahead</b>. Lass die Lücke nie leer!</div>` },
+    { h: 'turn oder take?', html: `<p><b>turn</b> + left / right:<br><i><b>Turn</b> left at the church.</i></p><p><b>take</b> + <b>the first / second</b> + left / right:<br><i><b>Take the second</b> left.</i> = Nimm die <b>zweite</b> Straße links.</p><div class="merke">Steht eine Zahl dabei (first, second, third)? Dann <b>take the …</b></div>` },
+    { h: 'So liest du den Plan', html: `<div class="visual">${EN_MAP}</div><p>Du startest unten beim orangen Punkt und schaust <b>nach oben</b>.</p><p>Fahr den Weg <b>mit dem Finger</b> nach. Dreh das Handy oder Blatt in die Richtung, in die du gehst – dann ist links wirklich links!</p><p>Beispiel zum <b>Museum</b>: <i>Go straight ahead. Go past the church and take the second right. The museum is on your left, opposite the park.</i></p>` },
+  ],
+  karten: { f: 'Auf Englisch: „{0}“?', list: [['(gehe) geradeaus', 'straight ahead|straight on|go straight ahead|go straight on|go straight|straight'], ['biege links ab', 'turn left|go left|take a left'], ['nimm die zweite Straße rechts', 'take the second right|take the 2nd right|take the second street on the right|take the second road on the right|take the second turning on the right'], ['geh an der Kirche vorbei', 'go past the church|walk past the church|pass the church|go by the church|walk by the church'], ['überquere die Brücke', 'cross the bridge|go across the bridge|walk across the bridge|go over the bridge|walk over the bridge'], ['gegenüber (vom Park)', 'opposite|opposite the park|across from|across from the park'], ['auf deiner linken Seite', 'on your left|on the left|on your left side|on your left-hand side|on the left side']] },
+  fragen: [
+    { q: 'Go ___ and turn right after the bridge. (= geradeaus)', sayEn: true, gap: ['straight ahead|straight on|straight|ahead'], tipp: 's… a… (zwei Wörter)' },
+    { q: '___ left at the traffic lights.', sayEn: true, gap: ['Turn|Go'], falsch: { take: 'take braucht eine Zahl: take the <b>first</b> left. Ohne Zahl: t… left.' } },
+    { q: '___ the second right. The school is on your left.', sayEn: true, gap: ['Take'], falsch: { turn: 'Hier steht eine Zahl (the second). Dann sagt man: t…ke the second right.', go: 'Fast! Vor „the second“ sagt man: t…' } },
+    { q: 'Go ___ the supermarket. Don’t stop there! The cinema is the next building. (= vorbei)', sayEn: true, gap: ['past|by'], falsch: { passed: 'Klingt gleich, aber hier brauchst du „vorbei“: pa__.', last: 'Fast! „vorbei“ beginnt mit p.' } },
+    { q: 'Be careful when you ___ the street. (= überqueren)', sayEn: true, gap: ['cross|go across|go over|walk across'], falsch: { across: 'across = hinüber. Du brauchst das Verb: c…' } },
+    { q: 'Look at the map. The museum is ___ the park, on the other side of Queen Street. (= gegenüber)', sayEn: true, bild: EN_MAP, gap: ['opposite|across from'] },
+    { q: 'Look at the map. Where are you?  “From START, go straight ahead and take the first left. It’s on your left.”', sayEn: true, bild: EN_MAP, c: ['at the bakery', 'at the church', 'at the post office', 'at the museum'], a: 'at the bakery', erk: 'Die erste Straße links ist River Street. Du gehst nach links – die Bakery liegt dann auf deiner linken Seite.' },
+    { q: 'Look at the map. Where are you?  “From START, take the first right. It’s on your right.”', sayEn: true, bild: EN_MAP, c: ['at the post office', 'at the park', 'at the bakery', 'at the cinema'], a: 'at the post office', falsch: { 'at the park': 'Der Park liegt auf der linken Seite, wenn du in die River Street gehst.' } },
+    { q: 'Look at the map. Where are you?  “From START, go past the church. Take the second right. It’s on your left.”', sayEn: true, bild: EN_MAP, c: ['at the museum', 'at the park', 'at the bakery', 'at the cinema'], a: 'at the museum', falsch: { 'at the park': 'Der Park liegt auf der rechten Seite, wenn du in die Queen Street gehst.' } },
+    { q: 'Look at the map. You want to go from START to the cinema.<br>___ the first right and walk along River Street. Then ___ left into Station Road. The cinema is on your ___.', sayEn: true, bild: EN_MAP, gap: ['Take', 'turn|go', 'right|right side|right-hand side'], erk: '<b>Take the first</b> right (mit Zahl), <b>turn</b> left (ohne Zahl). Du gehst die Station Road hinauf – das Kino ist rechts.' },
+    { q: 'Look at the map. You want to go from START to the museum.<br>Go ___ ahead. Go ___ the church and take the ___ right.', sayEn: true, bild: EN_MAP, gap: ['straight', 'past', 'second|2nd|next'], erk: 'Die erste rechts ist River Street, die <b>zweite</b> ist Queen Street.' },
+    { q: 'Bring den Weg von START zum Kino in die richtige Reihenfolge.', bild: EN_MAP, order: ['Take the first right into River Street.', 'Go past the post office.', 'Turn left into Station Road.', 'The cinema is on your right.'] },
+    { q: 'Was passt zusammen?', pairs: [['go straight ahead', 'geradeaus gehen'], ['turn left', 'links abbiegen'], ['take the second left', 'die zweite Straße links nehmen'], ['go past', 'vorbeigehen'], ['cross', 'überqueren'], ['opposite', 'gegenüber']] },
+    { q: 'Look at the map. Your friend is at START and wants to go to the bakery. Tell him/her the way in English. (one or two sentences)', sayEn: true, bild: EN_MAP, erkl: 'Take the first left. The bakery is on your left.', kw: ['take the first left|take the 1st left|turn left|go left|first left|first street left|first road on the left|first road left|1st left|first street on the left|left into river', 'bakery|on your left|on the left|left side'], no: ['turn right', 'first right', 'second left', 'second right', 'on your right', 'on the right'], noMsg: 'Fahr den Weg nochmal mit dem Finger nach – links oder rechts? Die wievielte Straße?', muster: true, kurz: true },
+  ],
+});
+
+thema('englisch', {
+  id: 'en-compare', title: 'Comparing things', icon: '📏', gruppe: EN_G, aktuell: true, desc: 'as … as, -er than, the -est – und woran du erkennst, was gefragt ist.',
+  lern: [
+    { h: 'Drei Möglichkeiten zu vergleichen', html: `<div class="visual">${EN_TREES}</div><p><b>Gleich</b> → <b>as … as</b>:<br><i>Tree A is <b>as tall as</b> tree C.</i></p><p><b>Unterschied</b> → <b>-er than</b>:<br><i>Tree B is <b>taller than</b> tree A.</i></p><p><b>Nummer 1 von allen</b> → <b>the -est</b>:<br><i>Tree B is <b>the tallest</b> tree.</i></p>` },
+    { h: 'So baust du die Formen', html: `<p><b>Kurze</b> Adjektive: tall – tall<b>er</b> – the tall<b>est</b></p><p><b>-y wird -i</b>: easy – eas<b>ier</b> – the eas<b>iest</b></p><p><b>Verdoppeln</b>: hot – ho<b>tt</b>er – the ho<b>tt</b>est, big – bi<b>gg</b>er</p><p><b>Lange</b> Adjektive: beautiful – <b>more</b> beautiful – the <b>most</b> beautiful</p><p><b>Ausnahmen</b>: good – <b>better</b> – the <b>best</b> · bad – <b>worse</b> – the <b>worst</b></p><div class="oops">Nicht „beautifuler“ und nicht „more taller“!</div>` },
+    { h: 'Der Trick: Lies auch den Satz danach!', html: `<p>Oft verrät erst der <b>nächste Satz</b>, was gemeint ist:</p><p><i>The view is ___ any painting. <b>It’s just wonderful!</b></i></p><p>Der Schreiber schwärmt – die Aussicht ist <b>noch schöner</b> als ein Gemälde: <b>more beautiful than</b>.</p><div class="merke">Signalwörter:<br><b>too, both, the same</b> → as … as<br><b>even, much, a bit</b> → -er than<br><b>of all, in the world, ever</b> → the -est</div>` },
+  ],
+  fragen: [
+    { q: 'Look at the trees. Tree A is ___ (tall) tree C.', sayEn: true, bild: EN_TREES, gap: ['as tall as|just as tall as|exactly as tall as'], falsch: { 'taller than': 'Schau genau: A und C sind beide 4 m hoch!' }, tipp: 'Sind A und C verschieden hoch oder gleich hoch?' },
+    { q: 'Look at the trees. Tree B is ___ (tall) tree A.', sayEn: true, bild: EN_TREES, gap: ['taller than|much taller than'], falsch: { 'as tall as': 'Schau genau: 7 m und 4 m – das ist nicht gleich!', 'taller then': 'Fast! than (als) schreibt man mit a. then = dann.', 'more tall than': 'tall ist kurz: tall<b>er</b> than.' }, tipp: 'Zwei Wörter: …er th…' },
+    { q: 'Look at the trees. Tree B is ___ (tall) tree of all.', sayEn: true, bild: EN_TREES, the: true, gap: ['the tallest'], falsch: { 'the taller': 'Nummer 1 von allen: the …est.' }, tipp: 'Nummer 1 von allen!' },
+    { q: 'Look at the trees. Tree A isn’t ___ (tall) tree B. (= nicht so hoch wie)', sayEn: true, bild: EN_TREES, gap: ['as tall as|just as tall as|exactly as tall as|so tall as'], falsch: { 'taller than': 'Das stimmt zwar auch – aber hier üben wir „nicht so … wie“: not as … as.' }, tipp: '„nicht so hoch <b>wie</b>“ = not as … as' },
+    { q: 'My bike cost 200 euros and Ben’s bike cost 200 euros, too. My bike was ___ (expensive) Ben’s bike.', sayEn: true, gap: ['as expensive as|just as expensive as|exactly as expensive as'], falsch: { 'more expensive than': 'Beide haben 200 Euro gekostet – das ist gleich!' }, tipp: 'Achte auf „too“: Ist der Preis gleich oder verschieden?' },
+    { q: 'My bike cost 300 euros, but Ben’s bike cost only 200 euros. My bike was ___ (expensive) Ben’s bike.', sayEn: true, gap: ['more expensive than'], falsch: { 'as expensive as': '300 Euro und 200 Euro – das ist nicht gleich!', 'expensiver than': 'expensive ist lang: <b>more</b> expensive than.', 'more expensive then': 'Fast! than (als) schreibt man mit a.' }, tipp: 'Langes Adjektiv: m… … th…' },
+    { q: 'The photos are nice, but the real view is even ___ (beautiful) the photos.', sayEn: true, gap: ['more beautiful than'], falsch: { 'as beautiful as': '„even“ = sogar noch. Also nicht gleich schön, sondern schöner!', 'beautifuler than': 'beautiful ist lang: <b>more</b> beautiful than.', 'more beautiful then': 'Fast! than (als) schreibt man mit a.' }, tipp: '„even“ = sogar <b>noch schöner</b>' },
+    { q: 'Wow! This is ___ (beautiful) beach in the world.', sayEn: true, the: true, gap: ['the most beautiful'], falsch: { 'the more beautiful': 'Nummer 1 in der ganzen Welt: the <b>most</b> …', 'the beautifulest': 'beautiful ist lang: the <b>most</b> beautiful.' }, tipp: '„in the world“ → Nummer 1 von allen' },
+    { q: 'Summer in Egypt is much ___ (hot) summer in Austria.', sayEn: true, gap: ['hotter than'], falsch: { 'hoter than': 'Fast! Das t wird verdoppelt.', 'hotter then': 'Fast! than (als) schreibt man mit a.', 'as hot as': '„much“ zeigt dir: Es gibt einen großen Unterschied.' } },
+    { q: 'I got 10 points and my friend got 10 points, too. My test was ___ (good) my friend’s test.', sayEn: true, gap: ['as good as|just as good as|exactly as good as'], falsch: { 'better than': 'Beide haben 10 Punkte – das ist gleich!', 'as well as': 'Fast! Nach „was“ steht das Adjektiv good.' } },
+    { q: 'I love pizza! For me it’s ___ (good) food in the world.', sayEn: true, the: true, gap: ['the best'], falsch: { 'the goodest': 'good ist eine Ausnahme: good – better – the …', 'the better': 'Nummer 1 von allen: good – better – the …' } },
+    { q: 'The weather yesterday was bad, but today it is even ___ (bad).', sayEn: true, gap: ['worse'], falsch: { badder: 'bad ist eine Ausnahme: bad – w… – the worst.', worst: '„even“ zeigt dir den Komparativ. the worst wäre „am schlimmsten von allen“.' } },
+    { q: 'This exercise is ___ (easy) the last one. I only needed two minutes for it, not ten!', sayEn: true, gap: ['easier than|much easier than'], falsch: { 'easyer than': 'Fast! Aus y wird i.', 'more easy than': 'easy wird mit -er gesteigert: aus y wird i.', 'easier then': 'Fast! than (als) schreibt man mit a.', 'as easy as': 'Lies den nächsten Satz: 2 Minuten statt 10 – das ist nicht gleich!' }, tipp: 'Lies auch den Satz danach!' },
+    { q: 'Which form is correct?', sayEn: true, c: ['more beautiful', 'beautifuler', 'more beautifuler', 'beautifull'], a: 'more beautiful' },
+    { q: 'Which words are signal words for “the …-est”?', sayEn: true, m: ['in the world', 'of all', 'too', 'ever', 'even'], a: ['in the world', 'of all', 'ever'], erk: '„too“ → as … as, „even“ → -er than.' },
+    { q: 'Finde die passende Form.', pairs: [['good', 'better'], ['bad', 'worse'], ['hot', 'hotter'], ['easy', 'easier'], ['beautiful', 'more beautiful']] },
+    { q: 'Erkläre auf Deutsch: Wann nimmst du <b>as … as</b> und wann <b>-er than</b>?', erkl: 'as … as nehme ich, wenn zwei Dinge gleich sind. Mit -er than sage ich, dass es einen Unterschied gibt.', kw: ['as as~gleich|tall as~genauso|tall as~gleich|as as~selbe|as as~genauso|as as~kein|as as~same|as as~genau so|gleich~as as|genauso~as as|selbe~as as', 'than~unterschied|than~verschieden|than~groesser|than~kleiner|than~mehr|than~aelter|than~schneller|than~besser|than~hoeher|than~laenger|than~schoener|than~staerker|than~anders|than~ungleich|than~steiger|than~nicht gleich|unterschied~than|verschieden~than|groesser~than|kleiner~than|mehr~than|aelter~than|schneller~than|besser~than'], muster: true },
+  ],
+});
+
+const EN_HEDGE = enText('Hedgehogs are small animals with about 5,000 spines* on their backs. During the day they sleep, and at night they look for insects and worms. In the countryside, hedgehogs often live under hedges at the edge of fields. In towns, you can find them in people’s gardens, where they hide under leaves. In winter, when temperatures are low, they sleep for several months.<br><small>*spines – Stacheln</small>', 'Hedgehogs');
+const EN_BEARS = enText('Different bears like different places. The brown bear lives in forests and mountains. The polar bear prefers the parts of the world with the lowest temperatures: it hunts on the ice in the Arctic. The giant panda lives in China, where it can find lots of bamboo to eat.', 'Bears');
+thema('englisch', {
+  id: 'en-reading', title: 'Reading: find the answer', icon: '🔎', gruppe: EN_G, aktuell: true, desc: 'Antworten im Text finden, Wortzahl einhalten, andere Wörter erkennen.',
+  lern: [
+    { h: 'Nicht raten – im Text zeigen!', html: `<p>Wenn mehrere ähnliche Dinge vorkommen (drei Füchse, drei Bären …), verwechselt man sie leicht.</p><p><b>1.</b> Such im Satz das <b>Schlüsselwort</b> (z. B. „the brown bear“).</p><p><b>2.</b> Such es im <b>Text</b> und leg den Finger darauf.</p><p><b>3.</b> Lies <b>genau diesen Satz</b> – erst dann antworten.</p><div class="oops">Was man schon weiß („Füchse leben im Wald“), zählt nicht. Es zählt nur, was im <b>Text</b> steht!</div>` },
+    { h: 'Gleiche Bedeutung, andere Wörter', html: `<p>In der Aufgabe steht oft <b>nicht dasselbe Wort</b> wie im Text:</p><p>lower temperatures = <b>colder</b></p><p>they take turns = <b>they swap</b></p><p>clever = <b>intelligent</b></p><p>by night = <b>when it’s dark</b></p><div class="merke">Findest du das Wort nicht, such nach der <b>Bedeutung</b>.</div>` },
+    { h: '„3–4 words“ heißt: zähl nach!', html: `<p>Steht in der Aufgabe „with 3–4 words“, dann gilt eine längere Antwort als <b>falsch</b> – auch wenn sie inhaltlich stimmt.</p><p><i>Red foxes often go ___ to look for food.</i></p><p>❌ into gardens or into bins = <b>5</b> Wörter<br>✅ into people’s gardens = <b>3</b> Wörter</p><div class="merke">Nach jeder Lücke: Wörter <b>an den Fingern abzählen</b>. Zu lang? Nimm nur das Wichtigste.</div>` },
+  ],
+  fragen: [
+    { q: 'Read the text. In the countryside, hedgehogs often live …', sayEn: true, bild: EN_HEDGE, c: ['under hedges', 'in people’s gardens', 'in the forest', 'under the ground'], a: 'under hedges', falsch: { 'in people’s gardens': 'Das gilt „in towns“. Such im Text nach „countryside“!', 'in the forest': 'Vom Wald steht nichts im Text. Such nach „countryside“!' } },
+    { q: 'Read the text. In towns, hedgehogs live in ___. (2 words)', sayEn: true, bild: EN_HEDGE, gap: ['people’s gardens'], falsch: { gardens: 'Richtig gefunden! Aber es sollen genau 2 Wörter sein – zähl nach.', 'the gardens': 'Fast! Schreib es genau so wie im Text: Wem gehören die gardens?' }, tipp: 'Such im Text nach „In towns“.' },
+    { q: 'Read the text. Hedgehogs hide under ___. (1 word)', sayEn: true, bild: EN_HEDGE, gap: ['leaves|hedges'], tipp: 'Such im Text nach „hide“.', falsch: { leafs: 'Ausnahme! one leaf – two lea<b>v</b>es.' } },
+    { q: 'Read the text. Hedgehogs are active at night.', sayEn: true, bild: EN_HEDGE, tf: true, erk: 'Im Text: „at night they look for insects and worms“. active steht nicht da – aber die Bedeutung stimmt.' },
+    { q: 'Read the text. Hedgehogs sleep only in winter.', sayEn: true, bild: EN_HEDGE, tf: false, erk: 'Sie schlafen auch am Tag: „During the day they sleep.“ Achte auf kleine Wörter wie <b>only</b>!' },
+    { q: 'Read the text. Which bear lives in one of the coldest parts of the world?', sayEn: true, bild: EN_BEARS, c: ['the polar bear', 'the brown bear', 'the giant panda'], a: 'the polar bear', erk: '„the lowest temperatures“ im Text = „the coldest parts“ in der Frage.' },
+    { q: 'Read the text. The brown bear lives in …', sayEn: true, bild: EN_BEARS, c: ['forests and mountains', 'the Arctic', 'China', 'the colder areas'], a: 'forests and mountains', tipp: 'Leg den Finger auf „brown bear“ und lies genau diesen Satz.' },
+    { q: 'Read the text. The giant panda eats a lot of ___. (1 word)', sayEn: true, bild: EN_BEARS, gap: ['bamboo'] },
+    { q: 'Ordne nach dem Text zu.', bild: EN_BEARS, pairs: [['brown bear', 'forests and mountains'], ['polar bear', 'the ice'], ['giant panda', 'China']] },
+    { q: 'Red foxes sometimes go ___ to look for food. The task says: “3–4 words”. Which answer is OK?', sayEn: true, c: ['into people’s gardens', 'into gardens or into bins', 'gardens', 'into the gardens or the bins'], a: 'into people’s gardens', falsch: { 'into gardens or into bins': 'Zähl nach: into – gardens – or – into – bins = 5 Wörter. Zu lang!', gardens: 'Das ist nur 1 Wort.', 'into the gardens or the bins': 'Zähl nach: Das sind 6 Wörter!' } },
+    { q: 'Welche Antworten haben <b>3–4 Wörter</b>?', m: ['during the day', 'looks for some food', 'at night', 'because it is very cold outside', 'in the dark forest'], a: ['during the day', 'looks for some food', 'in the dark forest'], erk: 'at night = 2 Wörter, because it is very cold outside = 6 Wörter.' },
+    { q: 'Was bedeutet dasselbe?', pairs: [['lower temperatures', 'colder weather'], ['they take turns', 'they swap'], ['clever', 'intelligent'], ['by night', 'when it’s dark']] },
+    { q: 'Bring die Schritte beim Lesen in die richtige Reihenfolge.', order: ['Schlüsselwort in der Aufgabe suchen', 'Schlüsselwort im Text finden', 'genau diesen Satz lesen', 'Antwort schreiben', 'zum Schluss die Wörter nachzählen'] },
+  ],
+});
+
+thema('englisch', {
+  id: 'en-email', title: 'Writing an e-mail', icon: '✉️', gruppe: EN_G, aktuell: true, desc: 'Kleine Fehler vermeiden, die beim Schreiben schnell passieren.',
+  lern: [
+    { h: 'Anfang und Schluss', html: `<p><b>Hi Lucy,</b> → danach eine <b>neue Zeile</b>, und der erste Satz beginnt <b>groß</b>:</p>${enText('Hi Lucy,<br><b>I</b> hope you’re well. …<br><br>Love,<br>Tom')}<p>Anders als im Deutschen geht es nach dem Beistrich <b>groß</b> weiter.</p><div class="oops">Schau in der Aufgabe nach, <b>wer du bist</b>! Steht dort „Hi Tom“, dann unterschreibst du mit <b>Tom</b> – nicht mit deinem eigenen Namen.</div>` },
+    { h: 'Groß oder klein?', html: `<p><b>Klein</b>: normale Nomen – my <b>y</b>outh camp, the <b>f</b>ire, my <b>f</b>riends</p><p><b>Groß</b>: Namen, Länder, Sprachen, Wochentage, Monate – <b>L</b>ucy, <b>A</b>ustria, <b>E</b>nglish, <b>M</b>onday, <b>J</b>uly</p><p>Und immer: <b>I</b> (ich)!</p>` },
+    { h: 'Uhrzeit und schwierige Wörter', html: `<p><b>a.m.</b> = Mitternacht bis Mittag, <b>p.m.</b> = Mittag bis Mitternacht. Dabei zählt man nur bis <b>12</b>:</p><p>22:00 = <b>10 p.m.</b> (nicht „22 p.m.“!)</p><p>Rechnen: 22 − 12 = 10</p><p>🔥 mar<b>sh</b>mallow – nach dem r kommt <b>sh</b>.</p><div class="merke">Vor dem Abgeben 2 Minuten Kontrolle: Satzanfang groß? Verb da? you’re / your? here / there? Richtiger Name?</div>` },
+  ],
+  fragen: [
+    { q: 'How does the e-mail start correctly?', sayEn: true, c: ['Hi Lucy,<br>I hope you’re well.', 'Hi Lucy,<br>i hope you’re well.', 'hi Lucy,<br>I hope you’re well.'], a: 'Hi Lucy,<br>I hope you’re well.', erk: 'Der erste Satz nach der Anrede beginnt im Englischen groß. Und <b>I</b> (ich) ist immer groß.' },
+    { q: 'In der Aufgabe steht: “Hi Tom, … Love, Lucy”. <b>Du bist Tom</b> und antwortest Lucy. Wie unterschreibst du?', c: ['Tom', 'Lucy', 'mit meinem eigenen Namen'], a: 'Tom', falsch: { 'mit meinem eigenen Namen': 'In dieser Aufgabe spielst du Tom – Lucy hat ja an Tom geschrieben!', Lucy: 'Lucy bekommt die E-Mail. Wer schreibt sie?' } },
+    { q: 'Which sentence is correct?', sayEn: true, c: ['I love my youth camp.', 'I love my Youth camp.', 'I love my Youth Camp.', 'i love my youth camp.'], a: 'I love my youth camp.', erk: 'Normale Nomen schreibt man im Englischen <b>klein</b>.' },
+    { q: 'Welche Wörter schreibt man im Englischen <b>immer groß</b>?', m: ['Monday', 'English', 'Austria', 'Camp', 'Friend', 'July'], a: ['Monday', 'English', 'Austria', 'July'], erk: 'camp und friend sind normale Nomen → klein.' },
+    { q: '22:00 = ___ p.m.', gap: ['10|ten|10:00'], falsch: { 22: 'Mit p.m. zählt man nur bis 12: 22 − 12 = …' }, tipp: 'Rechne: 22 − 12' },
+    { q: '15:00 = ___ p.m.', gap: ['3|three|3:00'], falsch: { 15: 'Mit p.m. zählt man nur bis 12: 15 − 12 = …' }, tipp: 'Rechne: 15 − 12' },
+    { q: 'Which time is correct?', sayEn: true, c: ['We have to go to bed at 9 p.m.', 'We have to go to bed at 21 p.m.', 'We have to go to bed at 21 a.m.'], a: 'We have to go to bed at 9 p.m.', erk: '21:00 = 21 − 12 = <b>9 p.m.</b>' },
+    { q: 'Which word is spelled correctly?', sayEn: true, c: ['marshmallow', 'marhmallow', 'marsmallow', 'mashmellow'], a: 'marshmallow' },
+    { q: 'We roasted ___ over the campfire. They’re soft, white and very sweet. (m…)', sayEn: true, gap: ['marshmallows'], falsch: { marhmallows: 'Fast! Nach dem r kommt sh: mar-sh-…', marsmallows: 'Fast! Nach dem s fehlt das h: mar-sh-…', mashmallows: 'Fast! Da fehlt das r: mar-sh-…' } },
+    { q: 'Bring die E-Mail in die richtige Reihenfolge.', order: ['Hi Lucy,', 'Thanks for your e-mail. Your camp sounds great!', 'First, I’ll tell you about our sports: we can swim and climb.', 'Then I must tell you about yesterday: we made a campfire!', 'Write soon!', 'Love, Tom'], erk: 'Zuerst auf die andere Person eingehen, dann vom eigenen Camp erzählen, am Ende verabschieden.', tipp: ['Zuerst auf Lucys E-Mail antworten, dann vom eigenen Camp erzählen.', 'Achte auf die Wörter First und Then.'] },
+    { q: 'Welcher Satz hat <b>keinen</b> Fehler?', c: ['Tell me when you’re home again.', 'Tell me when you home again.', 'Tell me when your home again.', 'Tell me when You’re home again.'], a: 'Tell me when you’re home again.' },
+    { q: 'Nach „Hi Lucy,“ beginnt der erste Satz im Englischen mit einem kleinen Buchstaben.', tf: false, erk: 'Das ist nur im Deutschen so. Im Englischen geht es <b>groß</b> weiter.' },
+    { q: 'Schreib eine Camp-Regel auf Englisch: <b>Wir müssen um 22 Uhr ins Bett gehen.</b>', erkl: 'We have to go to bed at 10 p.m.', kw: ['have to|must|need to|got to', 'bed', '10|ten'], no: ['22', 'must to', '10 a m', 'ten a m'], noMsg: 'Prüf zwei Dinge: Mit p.m. zählt man nur bis 12! Und es heißt have <b>to</b> go, aber must go (ohne to).', muster: true },
+    { q: 'Schreib einen Satz auf Englisch: Was hast du gestern Abend im Camp gemacht? Beginne mit <b>Yesterday</b> (oder Yesterday evening) und verwende das simple past.', erkl: 'Yesterday we made a campfire and sang songs.', kw: ['yesterday', 'made|sang|played|told|built|swam|went|ate|had|saw|met|watched|grilled|danced|cooked|did|was|were|talked|listened|walked|visited|learned|learnt|read|wrote|drank|ran|took|got|sat|slept|climbed|helped|painted|looked|found|bought|drew|baked|jumped|started|stayed|tried|enjoyed|laughed|heard|gave|rode|won|hiked|explored|roasted|lit|camped|relaxed|practised|practiced|cleaned|used|came|threw|caught'], no: ['have', 'has'], noMsg: 'Bei yesterday steht das simple past – ohne have oder has: I played, we made …', muster: true },
   ],
 });
 </script>
@@ -2032,7 +2207,7 @@ test({ id: 'ph-test-hoeren', fach: 'physik', name: 'Physik-Test Hören & Lärm',
 <script>
 /* ===== Fit mit Fuxi – App-Logik (Konzept wie „Mathe mit Euli“, für alle Fächer) ===== */
 const KEY = 'fuxi.v1';
-const APP_VER = '16.12.2026 09:02';
+const APP_VER = '24.12.2026 17:45';
 const AVATARS = ['🦊', '🐱', '🐼', '🦄', '🐰', '🐯', '🐸', '🐨', '🦋', '🐬', '🌸', '⭐'];
 const TITLES = ['Wissens-Entdeckerin', 'Lern-Lehrling', 'Fakten-Sammlerin', 'Wissens-Detektivin', 'Lern-Forscherin', 'Test-Heldin', 'Wissens-Genie', 'Lern-Profi', 'Wissens-Meisterin', 'Fuxi-Legende'];
 const PRAISE = ['Super gemacht! 🌟', 'Richtig! Du bist spitze! 🎉', 'Genau so! 💪', 'Perfekt! ✨', 'Klasse, das sitzt! 🙌', 'Wow, richtig! 🚀', 'Bravo! 🦊', 'Schlau wie ein Fuchs! 🧠'];
@@ -2304,7 +2479,7 @@ function say(html, lang = 'de') {
   if (!('speechSynthesis' in window)) return toast('Vorlesen geht in diesem Browser leider nicht.');
   try {
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(speakable(html)); u.lang = { en: 'en-GB', zh: 'zh-CN' }[lang] || 'de-AT'; u.rate = lang === 'zh' ? 0.75 : 0.92;
+    const u = new SpeechSynthesisUtterance(lang === 'en' ? speakable(html).replace(/ Lücke /g, ' … ') : speakable(html)); u.lang = { en: 'en-GB', zh: 'zh-CN' }[lang] || 'de-AT'; u.rate = lang === 'zh' ? 0.75 : 0.92;
     const v = speechSynthesis.getVoices().find(v => new RegExp('^' + (lang === 'en' || lang === 'zh' ? lang : 'de'), 'i').test(v.lang)); if (v) u.voice = v;
     speechSynthesis.speak(u);
   } catch (e) { }
@@ -2424,7 +2599,7 @@ function answerHTML(t) {
   if (t.kind === 'order') return `<div class="order-box"><div class="order-seq" data-seq></div><div class="order-pool" data-pool>${t.pool.map(o => `<button class="choice" data-o="${o.i}">${o.x}</button>`).join('')}</div></div>`;
   if (t.kind === 'match') return `<div class="match">${t.pairs.map((p, i) => `<div class="mrow" data-r="${i}"><div class="ml">${p[0]}</div><select data-sel="${i}"><option value="">– auswählen –</option>${t.rights.map(r => `<option>${esc(r)}</option>`).join('')}</select></div>`).join('')}</div>`;
   if (t.kind === 'gap') return '';
-  if (t.kind === 'explain') return `<textarea class="ans text erkl" data-a rows="4" spellcheck="false" placeholder="${t.kurz ? 'Schreib deine Antwort …' : 'Erkläre in ganzen Sätzen …'}" aria-label="Deine Erklärung"></textarea>`;
+  if (t.kind === 'explain') return `<textarea class="ans text erkl" data-a rows="4" spellcheck="false" placeholder="${t.kurz || t.muster ? 'Schreib deine Antwort …' : 'Erkläre in ganzen Sätzen …'}" aria-label="Deine Erklärung"></textarea>`;
   return `<input class="ans text" data-a autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Antwort eintippen" aria-label="Antwort">`;
 }
 function evaluate(t, box, picked) {
@@ -2432,6 +2607,8 @@ function evaluate(t, box, picked) {
   const textRes = (input, answers) => {
     const m = matchText(input, answers, { exakt: t.exakt, strict: t.genau, avoid: [...(t.wrong || []), ...(t.pool || []).flatMap(x => String(x).split('|')), ...(t.c || []), ...Object.keys(t.falsch || {})].filter(x => !answers.includes(x)) });
     if (!m) return { ok: false, trap: trapFor(t, input) };
+    // the: true → beim Superlativ gehört „the“ dazu
+    if (t.the && m.r === 'ok' && /^the /i.test(m.a) && !/^the /i.test(normAns(input))) return { partial: 'Fast! 👍 Vor dem Superlativ fehlt noch das kleine Wort <b>the</b>.' };
     if (m.r === 'ok') return { ok: true };
     if (m.r === 'case') return { partial: 'Fast! 👍 Schau nochmal: <b>groß oder klein</b> geschrieben?' };
     return spell ? { partial: 'Ganz knapp! 👀 Prüf nochmal genau die <b>Schreibweise</b>.' } : { ok: true, note: `Richtig! Geschrieben wird es: <b>${esc(m.a)}</b>` };
@@ -2475,7 +2652,7 @@ function evaluate(t, box, picked) {
     if (!t.kurz && v.trim().split(/\s+/).length < 3) return { empty: true, msg: 'Schreib es in einem ganzen Satz ✏️' };
     if (t.no && erklHits(v, [t.no.join('|')])[0]) return { ok: false, trap: { msg: t.noMsg || 'Da hat sich ein Fehler eingeschlichen – lies deine Erklärung nochmal genau.' } };
     const hits = erklHits(v, t.kw), n = hits.filter(Boolean).length, need = t.min || t.kw.length;
-    if (n >= need) return { ok: true, note: `So steht es im Buch: <i>${t.a[0]}</i>` };
+    if (n >= need) return { ok: true, note: `${t.muster ? 'So könnte es heißen' : 'So steht es im Buch'}: <i>${t.a[0]}</i>` };
     const ws = plain(t.a[0]).split(/[^\wäöüßÄÖÜ]+/), word = st => ws.find(w => erklNorm(w).trim().startsWith(st)) || st;
     const miss = t.kw.filter((g, i) => !hits[i]).map(g => word(erklNorm(String(g).split('|')[0].split('~').pop()).trim()));
     return { ok: false, trap: { msg: `<span>${n ? `Gut – ${n} von ${need} wichtigen Punkten sind drin. ` : ''}Es fehlt noch etwas Wichtiges. Denk an: <b>${miss.slice(0, need - n).map(m => esc(m.slice(0, 2)) + '…').join(', ')}</b></span>` } };
@@ -2490,7 +2667,7 @@ function mountTask(box, t, { onResult, onNext, nextLabel = 'Weiter ➜', test = 
   const hintList = [...t.tipp]; if (t.kind === 'choice' && t.c.length >= 3) hintList.push('__drop');
   const zh = f.lang === 'zh', zhQ = zh && (t.hoer || zhOf(t.q));
   box.innerHTML = `<div class="task${zh ? ' zh-task' : ''}">
-    <div class="meta">${f.icon} ${f.name} · ${th.title}${t.fromMistake ? ' · 🔁 aus der Fehler-Kiste' : ''}${test ? ' · ohne Tipps' : t.kind === 'explain' ? ' · ✍️ Erkläre in eigenen Worten' : t.level === 3 && ['text', 'gap'].includes(t.kind) ? ' · ✍️ selbst schreiben' : ''}</div>
+    <div class="meta">${f.icon} ${f.name} · ${th.title}${t.fromMistake ? ' · 🔁 aus der Fehler-Kiste' : ''}${test ? ' · ohne Tipps' : t.kind === 'explain' ? (t.muster ? ' · ✍️ selbst schreiben' : ' · ✍️ Erkläre in eigenen Worten') : t.level === 3 && ['text', 'gap'].includes(t.kind) ? ' · ✍️ selbst schreiben' : ''}</div>
     <div class="q-row"><div class="q">${qHTML(t)}</div>${S.settings.voice && !zh ? '<button class="icon-btn" data-say title="Vorlesen">🔊</button>' : zhQ && !t.hoer ? '<button class="icon-btn" data-zh title="Auf Chinesisch anhören">🔊</button>' : ''}</div>
     ${t.hoer ? `<div class="hoer"><button class="btn blue big" data-zh>🔊 Anhören</button><button class="btn ghost" data-slow title="langsam">🐢</button><div class="hoer-alt small"><span data-novoice></span><button class="linkbtn" data-zeig>Kein Ton? 👀 Zeig es mir</button><span class="zh hidden" data-ztxt>${t.hoer}${t.py ? ` · ${t.py}` : ''}</span></div></div>` : ''}
     ${t.bild ? `<div class="visual">${t.bild}</div>` : ''}
@@ -2513,7 +2690,7 @@ function mountTask(box, t, { onResult, onNext, nextLabel = 'Weiter ➜', test = 
   $$('[data-zh]', box).forEach(b => b.onclick = () => playZh(false)); $('[data-slow]', box)?.addEventListener('click', () => playZh(true));
   $('[data-zeig]', box)?.addEventListener('click', zeig);
   if (t.hoer) setTimeout(() => { if ('speechSynthesis' in window && !hasZhVoice()) $('[data-novoice]', box).textContent = 'Auf diesem Gerät ist keine chinesische Stimme installiert. '; playZh(false); }, 350);
-  $('[data-say]', box)?.addEventListener('click', () => say(t.q + (t.c ? '. Antworten: ' + t.c.map(plain).join(', ') : ''), f.lang && t.sayEn ? 'en' : 'de'));
+  $('[data-say]', box)?.addEventListener('click', () => say(t.q + (t.c ? (f.lang === 'en' && t.sayEn ? '. ' : '. Antworten: ') + t.c.map(plain).join(', ') : ''), f.lang && t.sayEn ? 'en' : 'de'));
   if (t.kind === 'order') {
     const seq = $('[data-seq]', box), pool = $('[data-pool]', box);
     const renum = () => $$('[data-o]', seq).forEach((b, i) => { b.querySelector('b')?.remove(); b.insertAdjacentHTML('afterbegin', `<b>${i + 1}</b>`); });
